@@ -167,8 +167,44 @@
   .vol input { width: 140px; accent-color: var(--accent); }
   .vol .test { border: 1px solid var(--line); background: none; border-radius: 10px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
 </style>
+<style>
+  /* ---------- Login overlay ---------- */
+  #auth { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg0); }
+  #auth.hidden { display: none; }
+  #auth .box { width: 100%; max-width: 360px; background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 28px 24px; }
+  #auth h1 { margin: 0 0 4px; font-size: 22px; display: flex; align-items: center; gap: 8px; }
+  #auth h1 i { width: 12px; height: 12px; border-radius: 50%; background: var(--work); display: inline-block; }
+  #auth p.sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+  #auth .tabs { display: flex; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+  #auth .tabs button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 14px; color: var(--muted); }
+  #auth .tabs button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  #auth label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+  #auth input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg0); color: var(--text); font: inherit; font-size: 16px; outline: none; direction: ltr; text-align: left; }
+  #auth input:focus { border-color: var(--work); }
+  #auth .go { width: 100%; margin-top: 18px; padding: 13px; border: 0; border-radius: 14px; background: var(--work); color: #fff; font: inherit; font-size: 16px; cursor: pointer; }
+  #auth .go:disabled { opacity: .6; cursor: wait; }
+  #auth .msg { min-height: 20px; margin-top: 12px; font-size: 13px; color: var(--work); text-align: center; }
+  #auth .msg.ok { color: var(--short); }
+  body.locked .wrap, body.locked .handle, body.locked .drawer { visibility: hidden; }
+</style>
 </head>
-<body class="m-work a-work">
+<body class="m-work a-work locked">
+<div id="auth">
+  <form class="box" id="authForm" autocomplete="on">
+    <h1><i></i>پومودورو</h1>
+    <p class="sub" id="authSub">برای ذخیره آمار و کارهایت وارد شو</p>
+    <div class="tabs">
+      <button type="button" class="on" data-auth="login">ورود</button>
+      <button type="button" data-auth="signup">ثبت‌نام</button>
+    </div>
+    <label for="authUser">نام کاربری</label>
+    <input id="authUser" name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]+" title="فقط حروف انگلیسی، عدد، _ . -" />
+    <label for="authPass">رمز عبور</label>
+    <input id="authPass" name="password" type="password" autocomplete="current-password" required minlength="6" />
+    <button class="go" id="authGo" type="submit">ورود</button>
+    <div class="msg" id="authMsg"></div>
+  </form>
+</div>
 <div class="wrap">
   <header>
     <div class="brand"><i></i>پومودورو</div>
@@ -181,6 +217,9 @@
       </button>
       <button class="icon" data-open="settings" title="تنظیمات">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <button class="icon" id="logoutBtn" title="خروج از حساب">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
       </button>
     </div>
   </header>
@@ -305,13 +344,21 @@
 </div>
 
 <script>
-(() => {
-  // ---------- Storage (localStorage with in-memory fallback) ----------
-  const KEY = 'minimal-pomodoro-v1';
+// The app is started by the auth script below once the user has logged in.
+// cloud = { uid, data, save(state) }
+window.startPomodoro = (cloud) => {
+  // ---------- Storage (per-user localStorage cache + cloud sync) ----------
+  const KEY = 'minimal-pomodoro-v1:' + cloud.uid;
   const mem = {};
   const store = {
-    get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return mem[KEY] || null; } },
-    set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { mem[KEY] = v; } }
+    get() {
+      if (cloud.data) return cloud.data;
+      try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('minimal-pomodoro-v1')); } catch { return mem[KEY] || null; }
+    },
+    set(v) {
+      try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { mem[KEY] = v; }
+      cloud.save(v);
+    }
   };
 
   const defaults = {
@@ -669,6 +716,105 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
   render();
+};
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  // ---------- Supabase config (public, safe to expose; data is protected by RLS) ----------
+  const SUPABASE_URL = 'https://tyyujvhoeoyirglluhfz.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_rZTytzzsRNfnKurnY5l81g_5QcuDYjn';
+  const TABLE = 'pomodoro_data';
+  // usernames are mapped to a synthetic e-mail because Supabase auth is e-mail based
+  const EMAIL_DOMAIN = 'pomodoro-app.com';
+
+  const $ = (id) => document.getElementById(id);
+  const msg = (t, ok = false) => { $('authMsg').textContent = t; $('authMsg').className = 'msg' + (ok ? ' ok' : ''); };
+
+  if (!window.supabase || SUPABASE_URL.startsWith('YOUR_')) {
+    msg('اتصال به سرور برقرار نشد.');
+    $('authGo').disabled = true;
+    return;
+  }
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ----- tabs -----
+  let mode = 'login';
+  document.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => {
+    mode = b.dataset.auth;
+    document.querySelectorAll('[data-auth]').forEach(x => x.classList.toggle('on', x === b));
+    $('authGo').textContent = mode === 'login' ? 'ورود' : 'ساخت حساب';
+    $('authPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    msg('');
+  });
+
+  const toEmail = (u) => `${u.trim().toLowerCase()}@${EMAIL_DOMAIN}`;
+  const errText = (e) => {
+    const m = (e && e.message || '').toLowerCase();
+    if (m.includes('invalid login')) return 'نام کاربری یا رمز عبور اشتباه است.';
+    if (m.includes('already registered') || m.includes('already exists')) return 'این نام کاربری قبلاً گرفته شده.';
+    if (m.includes('password')) return 'رمز عبور باید حداقل ۶ کاراکتر باشد.';
+    if (m.includes('rate limit')) return 'تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن.';
+    if (m.includes('fetch') || m.includes('network')) return 'اتصال اینترنت را بررسی کن.';
+    return 'خطا: ' + (e && e.message || 'نامشخص');
+  };
+
+  $('authForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const u = $('authUser').value, p = $('authPass').value;
+    $('authGo').disabled = true; msg('لطفاً صبر کن...', true);
+    try {
+      const fn = mode === 'login' ? sb.auth.signInWithPassword : sb.auth.signUp;
+      const { data, error } = await fn.call(sb.auth, { email: toEmail(u), password: p });
+      if (error) throw error;
+      if (!data.session) throw new Error('حساب ساخته شد ولی تأیید ایمیل در Supabase فعال است.');
+      await boot(data.session);
+    } catch (err) {
+      msg(errText(err));
+    } finally {
+      $('authGo').disabled = false;
+    }
+  };
+
+  // ----- cloud save (debounced) -----
+  let started = false;
+  async function boot(session) {
+    if (started) return;
+    const uid = session.user.id;
+    msg('در حال بارگذاری داده‌ها...', true);
+    const { data: row, error } = await sb.from(TABLE).select('data').eq('user_id', uid).maybeSingle();
+    if (error) { msg(errText(error)); return; }
+
+    let timer = null, pending = null;
+    const flush = async () => {
+      if (!pending) return;
+      const data = pending; pending = null;
+      const { error } = await sb.from(TABLE).upsert({ user_id: uid, data, updated_at: new Date().toISOString() });
+      if (error) console.warn('cloud save failed', error);
+    };
+    const save = (state) => {
+      pending = JSON.parse(JSON.stringify(state));
+      clearTimeout(timer); timer = setTimeout(flush, 1500);
+    };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
+    started = true;
+    $('auth').classList.add('hidden');
+    document.body.classList.remove('locked');
+    window.startPomodoro({ uid, data: row ? row.data : null, save });
+
+    $('logoutBtn').onclick = async () => {
+      if (!confirm('از حساب خارج شوی؟')) return;
+      clearTimeout(timer); await flush();
+      try { localStorage.removeItem('minimal-pomodoro-v1:' + uid); } catch {}
+      await sb.auth.signOut();
+      location.reload();
+    };
+  }
+
+  // already logged in?
+  sb.auth.getSession().then(({ data }) => { if (data.session) boot(data.session); });
 })();
 </script>
 </body>
