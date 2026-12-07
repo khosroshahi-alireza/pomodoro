@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>پومودورو</title>
+<style>
+  /* ---------- Theme palettes ---------- */
+  body {
+    --bg0: #faf7f4; --surface: #ffffff; --text: #1f1d1b; --muted: #8a847e; --line: #ece6e1;
+    --work: #ef5b4c; --short: #14a899; --long: #5b5ff0;
+    --shadow: 0 20px 60px rgba(40, 20, 10, .15);
+  }
+  body.dark {
+    --bg0: #141418; --surface: #1e1e24; --text: #f2efec; --muted: #8e8c96; --line: #2d2d35;
+    --work: #ff6b5c; --short: #2cc7b6; --long: #7b7fff;
+    --shadow: 0 20px 60px rgba(0, 0, 0, .5);
+  }
+  body.m-work  { --accent: var(--work); }
+  body.m-short { --accent: var(--short); }
+  body.m-long  { --accent: var(--long); }
+  body.a-work  { --active: var(--work); }
+  body.a-short { --active: var(--short); }
+  body.a-long  { --active: var(--long); }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-size: 17px;
+    font-family: Vazirmatn, "IRANSans", Tahoma, system-ui, sans-serif;
+    background: var(--bg0); color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color .8s ease, color .3s;
+  }
+  body.tinted { background: color-mix(in srgb, var(--active) 16%, var(--bg0)); }
+  .muted { color: var(--muted); }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 460px; margin: 0 auto; padding: 20px 20px 56px; }
+
+  /* ---------- Header ---------- */
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .brand { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .brand i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); display: inline-block; transition: .3s; }
+  .hicons { display: flex; gap: 4px; }
+  .icon { background: none; border: 0; cursor: pointer; color: var(--muted); padding: 9px; border-radius: 12px; display: grid; place-items: center; transition: .2s; }
+  .icon:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .icon:disabled { opacity: .3; pointer-events: none; }
+
+  /* ---------- Mode tabs ---------- */
+  .modes { display: flex; justify-content: center; gap: 6px; margin-bottom: 30px; background: color-mix(in srgb, var(--text) 5%, transparent); padding: 5px; border-radius: 999px; }
+  .modes button {
+    flex: 1; background: none; border: 0; color: var(--muted); padding: 10px 8px;
+    border-radius: 999px; cursor: pointer; font-size: 16px; transition: .25s; position: relative; white-space: nowrap;
+  }
+  .modes button.on { color: #fff; background: var(--accent); font-weight: 600; }
+  .modes button .live { position: absolute; top: 6px; left: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--active); animation: pulse 1.4s infinite; }
+  .modes button.on .live { background: #fff; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  /* ---------- Ring ---------- */
+  .ring { position: relative; width: min(300px, 80vw); aspect-ratio: 1; margin: 0 auto; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .track { stroke: var(--line); }
+  .ring .bar { stroke: var(--accent); transition: stroke-dashoffset .3s linear, stroke .3s; stroke-linecap: round; }
+  .ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .time { font-size: clamp(56px, 18vw, 76px); font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
+  .label { font-size: 16px; margin-top: 10px; color: var(--accent); font-weight: 600; }
+
+  .dots { display: flex; justify-content: center; gap: 8px; margin: 24px 0; }
+  .dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--line); transition: .3s; }
+  .dots span.f { background: var(--work); }
+
+  .controls { display: flex; justify-content: center; align-items: center; gap: 20px; }
+  .btn-main {
+    width: 150px; height: 56px; border-radius: 999px; border: 0; cursor: pointer; font-size: 19px; font-weight: 600;
+    background: var(--accent); color: #fff; transition: .25s;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .btn-main:active { transform: scale(.97); }
+
+  .resume {
+    display: none; margin: 18px auto 0; border: 0; cursor: pointer; font-size: 15px;
+    padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--active) 15%, transparent); color: var(--active);
+  }
+  .resume.show { display: block; }
+  .resume b { font-variant-numeric: tabular-nums; }
+  .current { text-align: center; font-size: 15px; margin-top: 16px; min-height: 20px; }
+
+  /* ---------- Tasks ---------- */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; margin-top: 32px; }
+  .card h3 { margin: 0 0 10px; font-size: 17px; }
+  .add { display: flex; gap: 8px; margin-bottom: 8px; }
+  input[type=text], input[type=number] {
+    font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1.5px solid var(--line);
+    padding: 10px 2px; outline: none; width: 100%;
+  }
+  input:focus { border-color: var(--accent); }
+  .add button { background: var(--accent); color: #fff; border: 0; cursor: pointer; font-size: 22px; width: 42px; border-radius: 12px; flex-shrink: 0; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.task { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 16px; }
+  li.task:last-child { border-bottom: 0; }
+  li.task.active .t { color: var(--accent); font-weight: 700; }
+  li.task.done .t { text-decoration: line-through; color: var(--muted); }
+  li.task .t { flex: 1; }
+  .chk { width: 20px; height: 20px; border: 2px solid var(--muted); border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; }
+  li.done .chk { background: var(--short); border-color: var(--short); }
+  .del { opacity: .35; padding: 4px; } li.task:hover .del { opacity: 1; }
+  .empty { text-align: center; font-size: 15px; padding: 14px 0; }
+  .link { background: none; border: 0; font-size: 14px; cursor: pointer; color: var(--muted); margin-top: 10px; text-decoration: underline; }
+
+  /* ---------- Window (in-page modal) ---------- */
+  .modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+    background: rgba(10, 10, 15, .35); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .modal.open { opacity: 1; pointer-events: auto; }
+  .sheet { background: var(--surface); color: var(--text); width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto;
+    border-radius: 24px; padding: 20px 22px 24px; box-shadow: var(--shadow); transform: translateY(16px) scale(.97); transition: transform .25s; }
+  .modal.open .sheet { transform: none; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .sheet-head h2 { margin: 0; font-size: 20px; }
+
+  /* ---------- Stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; margin-bottom: 24px; }
+  .stats div { border-radius: 16px; padding: 14px 6px; }
+  .stats div:nth-child(1) { background: color-mix(in srgb, var(--work) 13%, transparent); }
+  .stats div:nth-child(2) { background: color-mix(in srgb, var(--short) 13%, transparent); }
+  .stats div:nth-child(3) { background: color-mix(in srgb, var(--long) 13%, transparent); }
+  .stats b { display: block; font-size: 28px; font-weight: 600; }
+  .stats small { font-size: 13px; }
+  .chart { display: flex; align-items: flex-end; gap: 8px; height: 140px; }
+  .chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; font-size: 13px; }
+  .chart .b { width: 100%; max-width: 30px; background: color-mix(in srgb, var(--work) 35%, transparent); border-radius: 6px; min-height: 4px; }
+  .chart .col.today .b { background: var(--work); }
+
+  /* ---------- Settings ---------- */
+  .group { font-size: 13px; color: var(--muted); margin: 18px 0 4px; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; font-size: 16px; border-bottom: 1px solid var(--line); }
+  .row input[type=number] { width: 70px; text-align: center; }
+  .switch { width: 44px; height: 26px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; border: 0; transition: .2s; flex-shrink: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { right: 21px; }
+  .seg { display: flex; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 12px; padding: 3px; }
+  .seg button { border: 0; background: none; cursor: pointer; padding: 6px 12px; border-radius: 9px; font-size: 14px; color: var(--muted); }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .vol { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
+  .vol input { width: 140px; accent-color: var(--accent); }
+  .vol .test { border: 1px solid var(--line); background: none; border-radius: 10px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
+</style>
+</head>
+<body class="m-work a-work">
+<div class="wrap">
+  <header>
+    <div class="brand"><i></i>پومودورو</div>
+    <div class="hicons">
+      <button class="icon" id="themeQuick" title="حالت روشن/تیره">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon" data-open="stats" title="آمار">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      </button>
+      <button class="icon" data-open="settings" title="تنظیمات">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="modes" id="modes">
+    <button data-m="work">تمرکز</button>
+    <button data-m="short">استراحت کوتاه</button>
+    <button data-m="long">استراحت بلند</button>
+  </div>
+
+  <div class="ring">
+    <svg viewBox="0 0 240 240">
+      <circle class="track" cx="120" cy="120" r="110" fill="none" stroke-width="6" />
+      <circle class="bar" id="bar" cx="120" cy="120" r="110" fill="none" stroke-width="6" />
+    </svg>
+    <div class="center">
+      <div class="time" id="time">۲۵:۰۰</div>
+      <div class="label" id="label">آماده</div>
+    </div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="controls">
+    <button class="icon" id="reset" title="شروع دوباره">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <button class="btn-main" id="toggle">شروع</button>
+    <button class="icon" id="skip" title="رد کردن">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 5l-10 7 10 7z"/><path d="M6 5v14"/></svg>
+    </button>
+  </div>
+  <button class="resume" id="resume"></button>
+  <div class="current muted" id="current"></div>
+
+  <section class="card">
+    <h3>کارها</h3>
+    <form class="add" id="addForm">
+      <input type="text" id="taskInput" placeholder="کار جدید…" autocomplete="off" />
+      <button type="submit">+</button>
+    </form>
+    <ul id="taskList"></ul>
+    <button class="link" id="clearDone">پاک کردن کارهای انجام‌شده</button>
+  </section>
+</div>
+
+<!-- Stats window -->
+<div class="modal" id="m-stats">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>آمار</h2>
+      <button class="icon" data-close><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="stats">
+      <div><b id="sToday">۰</b><small class="muted">پومودوروی امروز</small></div>
+      <div><b id="sMin">۰</b><small class="muted">دقیقه امروز</small></div>
+      <div><b id="sTotal">۰</b><small class="muted">کل پومودوروها</small></div>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div class="row" style="border:0;margin-top:14px"><span class="muted">روزهای پیاپی</span><b id="sStreak">۰</b></div>
+  </div>
+</div>
+
+<!-- Settings window -->
+<div class="modal" id="m-settings">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>تنظیمات</h2>
+      <button class="icon" data-close><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <div class="group">زمان‌بندی (دقیقه)</div>
+    <div class="row"><span>تمرکز</span><input type="number" min="1" max="120" data-s="work" /></div>
+    <div class="row"><span>استراحت کوتاه</span><input type="number" min="1" max="60" data-s="short" /></div>
+    <div class="row"><span>استراحت بلند</span><input type="number" min="1" max="60" data-s="long" /></div>
+    <div class="row"><span>استراحت بلند بعد از چند دور</span><input type="number" min="2" max="10" data-s="interval" /></div>
+    <div class="row"><span>شروع خودکار دور بعد</span><button class="switch" data-sw="autoStart"></button></div>
+
+    <div class="group">صدا</div>
+    <div class="row">
+      <span>صدای هشدار</span>
+      <div class="vol">
+        <span class="muted" id="volVal" style="min-width:34px;text-align:center"></span>
+        <input type="range" min="0" max="100" step="5" id="volume" />
+        <button class="test" id="testSound">تست</button>
+      </div>
+    </div>
+
+    <div class="group">ظاهر</div>
+    <div class="row"><span>تغییر رنگ پس‌زمینه هنگام اجرا</span><button class="switch" data-sw="bgChange"></button></div>
+    <div class="row">
+      <span>حالت نمایش</span>
+      <div class="seg" id="themeSeg">
+        <button data-th="light">روشن</button>
+        <button data-th="dark">تیره</button>
+        <button data-th="system">خودکار</button>
+      </div>
+    </div>
+
+    <button class="link" id="resetAll">پاک کردن همه داده‌ها</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Storage (localStorage with in-memory fallback) ----------
+  const KEY = 'minimal-pomodoro-v1';
+  const mem = {};
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return mem[KEY] || null; } },
+    set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { mem[KEY] = v; } }
+  };
+
+  const defaults = {
+    settings: { work: 25, short: 5, long: 15, interval: 4, autoStart: false, volume: 80, bgChange: true, theme: 'system' },
+    // the active (running or paused) session
+    timer: { mode: 'work', running: false, endAt: null, remaining: 25 * 60, cycle: 0 },
+    view: 'work',       // the mode tab currently being looked at
+    tasks: [],
+    activeTask: null,
+    history: {}         // { 'YYYY-MM-DD': { pomos, minutes } }
+  };
+  const saved = store.get() || {};
+  const S = {
+    ...defaults, ...saved,
+    settings: { ...defaults.settings, ...(saved.settings || {}) },
+    timer: { ...defaults.timer, ...(saved.timer || {}) }
+  };
+  // migrate from v1 "sound" toggle
+  if (saved.settings && saved.settings.sound === false && saved.settings.volume === undefined) S.settings.volume = 0;
+  delete S.settings.sound; delete S.tab;
+  if (!saved.view) S.view = S.timer.mode;
+  const save = () => store.set(S);
+
+  // ---------- Helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const fa = (v) => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmt = (s) => fa(`${pad(Math.floor(s / 60))}:${pad(s % 60)}`);
+  const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dur = (m) => S.settings[m] * 60;
+  const labels = { work: 'تمرکز', short: 'استراحت کوتاه', long: 'استراحت بلند' };
+  const C = 2 * Math.PI * 110;
+  $('bar').style.strokeDasharray = C;
+
+  const remaining = () => S.timer.running
+    ? Math.max(0, Math.round((S.timer.endAt - Date.now()) / 1000))
+    : S.timer.remaining;
+  // true if the active session has been started (running or paused mid-way)
+  const inProgress = () => S.timer.running || S.timer.remaining < dur(S.timer.mode);
+  const onActive = () => S.view === S.timer.mode;
+
+  // ---------- Sound (loud, adjustable) ----------
+  let actx = null;
+  function audio() {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+    return actx;
+  }
+  function alarm(force) {
+    const vol = S.settings.volume / 100;
+    if (!vol) return;
+    const ctx = audio(); if (!ctx) return;
+    const master = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
+    master.gain.value = vol * 1.6;            // boosted, compressor keeps it clean
+    master.connect(comp); comp.connect(ctx.destination);
+    const now = ctx.currentTime + 0.05;
+    const reps = force ? 1 : 3;               // real alarm = 3 bursts (~3.5s)
+    for (let r = 0; r < reps; r++) {
+      [0, 0.18, 0.36].forEach((t, i) => {
+        const st = now + r * 1.1 + t;
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'square';
+        o.frequency.value = i === 2 ? 1320 : 990;
+        o.connect(g); g.connect(master);
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.exponentialRampToValueAtTime(0.5, st + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + 0.16);
+        o.start(st); o.stop(st + 0.17);
+      });
+    }
+  }
+  function notify(msg) {
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('پومودورو', { body: msg }); } catch {}
+  }
+
+  // ---------- Theme ----------
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    const t = S.settings.theme;
+    const dark = t === 'dark' || (t === 'system' && mq.matches);
+    document.body.classList.toggle('dark', dark);
+  }
+  mq.addEventListener && mq.addEventListener('change', applyTheme);
+
+  // ---------- Timer logic ----------
+  function resetTimer(m) {
+    S.timer.mode = m;
+    S.timer.running = false;
+    S.timer.endAt = null;
+    S.timer.remaining = dur(m);
+  }
+  function start() {
+    audio(); // unlock audio on user gesture so the alarm can play later
+    if (S.timer.remaining <= 0) S.timer.remaining = dur(S.timer.mode);
+    S.timer.endAt = Date.now() + S.timer.remaining * 1000;
+    S.timer.running = true;
+    try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {}
+    save(); render();
+  }
+  function pause() {
+    S.timer.remaining = remaining();
+    S.timer.running = false;
+    S.timer.endAt = null;
+    save(); render();
+  }
+  function nextMode(m) {
+    if (m === 'work') { S.timer.cycle++; return S.timer.cycle % S.settings.interval === 0 ? 'long' : 'short'; }
+    if (m === 'long') S.timer.cycle = 0;
+    return 'work';
+  }
+  function complete(silent = false) {
+    const m = S.timer.mode;
+    if (m === 'work') {
+      const k = dayKey();
+      const h = S.history[k] || { pomos: 0, minutes: 0 };
+      h.pomos++; h.minutes += S.settings.work;
+      S.history[k] = h;
+      const t = S.tasks.find(x => x.id === S.activeTask);
+      if (t) t.pomos = (t.pomos || 0) + 1;
+    }
+    const next = nextMode(m);
+    if (!silent) { alarm(); notify(m === 'work' ? 'وقت استراحت است' : 'وقت تمرکز است'); }
+    resetTimer(next);
+    S.view = next;
+    if (!silent && S.settings.autoStart) start();
+    save(); render();
+  }
+
+  // Resume after reopen: if a session finished while the app was closed, credit it.
+  if (S.timer.running && S.timer.endAt <= Date.now()) complete(true);
+
+  setInterval(() => {
+    if (!S.timer.running) return;
+    if (remaining() <= 0) complete(); else renderTime();
+  }, 250);
+
+  // ---------- Rendering ----------
+  function renderTime() {
+    const active = onActive();
+    const r = active ? remaining() : dur(S.view);
+    $('time').textContent = fmt(r);
+    $('bar').style.strokeDashoffset = C * (1 - r / dur(S.view));
+    // tab title: show only break countdown, never the focus time
+    document.title = (S.timer.running && S.timer.mode !== 'work')
+      ? `${fmt(remaining())} · ${labels[S.timer.mode]}`
+      : 'پومودورو';
+    if (!active && inProgress()) {
+      $('resume').innerHTML = `${S.timer.running ? '▶' : '❚❚'} ${labels[S.timer.mode]} <b>${fmt(remaining())}</b> — بازگشت`;
+    }
+  }
+  function render() {
+    const b = document.body, active = onActive();
+    b.classList.remove('m-work', 'm-short', 'm-long', 'a-work', 'a-short', 'a-long');
+    b.classList.add('m-' + S.view, 'a-' + S.timer.mode);
+    b.classList.toggle('tinted', S.timer.running && S.settings.bgChange);
+    applyTheme();
+
+    document.querySelectorAll('#modes button').forEach(btn => {
+      btn.classList.toggle('on', btn.dataset.m === S.view);
+      const live = btn.dataset.m === S.timer.mode && S.timer.running;
+      let dot = btn.querySelector('.live');
+      if (live && !dot) { dot = document.createElement('span'); dot.className = 'live'; btn.appendChild(dot); }
+      if (!live && dot) dot.remove();
+    });
+
+    const partial = active && S.timer.remaining < dur(S.timer.mode);
+    $('toggle').textContent = active && S.timer.running ? 'توقف' : (partial ? 'ادامه' : 'شروع');
+    $('label').textContent = active
+      ? (S.timer.running ? labels[S.view] : (partial ? 'متوقف' : 'آماده'))
+      : labels[S.view];
+    $('reset').disabled = !active || !inProgress();
+    $('skip').disabled = !active;
+    $('resume').classList.toggle('show', !active && inProgress());
+
+    const dots = $('dots'); dots.innerHTML = '';
+    const done = S.timer.cycle % S.settings.interval || (S.timer.cycle && S.timer.mode === 'long' ? S.settings.interval : 0);
+    for (let i = 0; i < S.settings.interval; i++) {
+      const s = document.createElement('span'); if (i < done) s.className = 'f'; dots.appendChild(s);
+    }
+    const t = S.tasks.find(x => x.id === S.activeTask);
+    $('current').textContent = t ? `در حال انجام: ${t.text}` : '';
+    renderTime(); renderTasks(); renderStats(); renderSettings();
+  }
+  function renderTasks() {
+    const ul = $('taskList'); ul.innerHTML = '';
+    if (!S.tasks.length) { ul.innerHTML = '<li class="empty muted">کاری اضافه نشده</li>'; return; }
+    S.tasks.forEach(t => {
+      const li = document.createElement('li');
+      li.className = 'task' + (t.done ? ' done' : '') + (t.id === S.activeTask ? ' active' : '');
+      li.innerHTML = `<span class="chk">${t.done ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span>
+        <span class="t"></span><span class="muted" style="font-size:14px">${t.pomos ? fa(t.pomos) + ' 🍅' : ''}</span>
+        <button class="icon del" title="حذف"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+      li.querySelector('.t').textContent = t.text;
+      li.querySelector('.chk').onclick = (e) => { e.stopPropagation(); t.done = !t.done; if (t.done && S.activeTask === t.id) S.activeTask = null; save(); render(); };
+      li.querySelector('.del').onclick = (e) => { e.stopPropagation(); S.tasks = S.tasks.filter(x => x.id !== t.id); if (S.activeTask === t.id) S.activeTask = null; save(); render(); };
+      li.onclick = () => { if (t.done) return; S.activeTask = S.activeTask === t.id ? null : t.id; save(); render(); };
+      ul.appendChild(li);
+    });
+  }
+  function renderStats() {
+    const today = S.history[dayKey()] || { pomos: 0, minutes: 0 };
+    $('sToday').textContent = fa(today.pomos);
+    $('sMin').textContent = fa(today.minutes);
+    $('sTotal').textContent = fa(Object.values(S.history).reduce((a, h) => a + h.pomos, 0));
+    const days = [];
+    for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+    const vals = days.map(d => (S.history[dayKey(d)] || {}).pomos || 0);
+    const max = Math.max(1, ...vals);
+    $('chart').innerHTML = days.map((d, i) => `
+      <div class="col ${i === 6 ? 'today' : ''}">
+        <span class="muted">${vals[i] ? fa(vals[i]) : ''}</span>
+        <div class="b" style="height:${(vals[i] / max) * 70}%"></div>
+        <span class="muted">${d.toLocaleDateString('fa-IR', { weekday: 'narrow' })}</span>
+      </div>`).join('');
+    let streak = 0; const d = new Date();
+    if (!(S.history[dayKey(d)] || {}).pomos) d.setDate(d.getDate() - 1);
+    while ((S.history[dayKey(d)] || {}).pomos) { streak++; d.setDate(d.getDate() - 1); }
+    $('sStreak').textContent = fa(streak) + ' روز';
+  }
+  function renderSettings() {
+    document.querySelectorAll('[data-s]').forEach(i => { if (document.activeElement !== i) i.value = S.settings[i.dataset.s]; });
+    document.querySelectorAll('[data-sw]').forEach(b => b.classList.toggle('on', !!S.settings[b.dataset.sw]));
+    document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.th === S.settings.theme));
+    $('volume').value = S.settings.volume;
+    $('volVal').textContent = S.settings.volume ? fa(S.settings.volume) + '٪' : 'بی‌صدا';
+  }
+
+  // ---------- Events ----------
+  $('toggle').onclick = () => {
+    if (onActive()) return S.timer.running ? pause() : start();
+    // starting a different mode replaces the previous session
+    resetTimer(S.view); start();
+  };
+  $('reset').onclick = () => { resetTimer(S.timer.mode); save(); render(); };
+  $('skip').onclick = () => { const n = nextMode(S.timer.mode); resetTimer(n); S.view = n; save(); render(); };
+  $('resume').onclick = () => { S.view = S.timer.mode; save(); render(); };
+  document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
+    S.view = b.dataset.m;
+    // if nothing is in progress, the idle session simply follows the selected tab
+    if (!inProgress()) resetTimer(S.view);
+    save(); render();
+  });
+
+  $('addForm').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('taskInput').value.trim(); if (!v) return;
+    const t = { id: Date.now().toString(36), text: v, done: false, pomos: 0 };
+    S.tasks.push(t); if (!S.activeTask) S.activeTask = t.id;
+    $('taskInput').value = ''; save(); render();
+  };
+  $('clearDone').onclick = () => { S.tasks = S.tasks.filter(t => !t.done); save(); render(); };
+
+  // windows
+  const openModal = (n) => $('m-' + n).classList.add('open');
+  const closeModals = () => document.querySelectorAll('.modal').forEach(m => m.classList.remove('open'));
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openModal(b.dataset.open));
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModals);
+  document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+
+  // settings
+  document.querySelectorAll('[data-s]').forEach(i => i.onchange = () => {
+    const k = i.dataset.s, v = Math.max(+i.min, Math.min(+i.max, parseInt(i.value) || S.settings[k]));
+    S.settings[k] = v;
+    if (k === S.timer.mode && !inProgress()) S.timer.remaining = dur(k);
+    else if (k === S.timer.mode && !S.timer.running) S.timer.remaining = Math.min(S.timer.remaining, dur(k));
+    save(); render();
+  });
+  document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { S.settings[b.dataset.sw] = !S.settings[b.dataset.sw]; save(); render(); });
+  $('volume').oninput = () => { S.settings.volume = +$('volume').value; save(); renderSettings(); };
+  $('volume').onchange = () => alarm(true);
+  $('testSound').onclick = () => alarm(true);
+  document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.th; save(); render(); });
+  $('themeQuick').onclick = () => {
+    S.settings.theme = document.body.classList.contains('dark') ? 'light' : 'dark';
+    save(); render();
+  };
+  $('resetAll').onclick = () => {
+    if (!confirm('همه داده‌ها (کارها، آمار و تنظیمات) پاک شوند؟')) return;
+    Object.assign(S, JSON.parse(JSON.stringify(defaults))); save(); closeModals(); render();
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') return closeModals();
+    if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) { e.preventDefault(); $('toggle').click(); }
+  });
+  window.addEventListener('beforeunload', save);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
