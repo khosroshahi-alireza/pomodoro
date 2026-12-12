@@ -161,6 +161,9 @@
 
   /* ---------- Stats ---------- */
   .sheet.wide { max-width: 560px; }
+  #m-stats .sheet.narrow { max-width: 412px; }
+  #m-stats .sheet.narrow .stats-old b { font-size: clamp(22px, 5.4vh, 28px); }
+  #m-stats .sheet.narrow .chart { gap: 6px; }
   @media (min-width: 720px) { .sheet.wide { max-width: 720px; max-height: 92vh; } }
   .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; flex-wrap: wrap; flex-shrink: 0; }
   .stat-top .seg button { padding: 6px 10px; }
@@ -342,43 +345,78 @@
 </style>
 <style>
   /* ---------- Login overlay ---------- */
-  #auth { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg0); }
-  #auth.hidden { display: none; }
-  #auth .box { width: 100%; max-width: 360px; background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 28px 24px; }
-  #auth h1 { margin: 0 0 4px; font-size: 22px; display: flex; align-items: center; gap: 8px; }
-  #auth h1 i { width: 12px; height: 12px; border-radius: 50%; background: var(--work); display: inline-block; }
-  #auth p.sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
-  #auth .tabs { display: flex; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
-  #auth .tabs button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 14px; color: var(--muted); }
-  #auth .tabs button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-  #auth label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
-  #auth input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg0); color: var(--text); font: inherit; font-size: 16px; outline: none; direction: ltr; text-align: left; }
-  #auth input:focus { border-color: var(--work); }
-  #auth .go { width: 100%; margin-top: 18px; padding: 13px; border: 0; border-radius: 14px; background: var(--work); color: #fff; font: inherit; font-size: 16px; cursor: pointer; }
-  #auth .go:disabled { opacity: .6; cursor: wait; }
-  #auth .msg { min-height: 20px; margin-top: 12px; font-size: 13px; color: var(--work); text-align: center; }
-  #auth .msg.ok { color: var(--short); }
-  #auth { transition: opacity .45s ease, visibility .45s; }
+  #auth { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg0); overflow: hidden; transition: opacity .45s ease, visibility .45s; }
   #auth.hidden { display: flex; opacity: 0; visibility: hidden; pointer-events: none; }
   #auth.pre { opacity: 0; visibility: hidden; pointer-events: none; }
-  #auth .box { animation: boxIn .6s cubic-bezier(.2,.8,.2,1) both; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  #auth .abg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  #auth .ablob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .3; animation: drift 20s ease-in-out infinite; }
+  body.dark #auth .ablob { opacity: .2; }
+  #auth .a1 { width: 46vmax; height: 46vmax; top: -18vmax; right: -12vmax; background: color-mix(in srgb, var(--work) 60%, transparent); }
+  #auth .a2 { width: 38vmax; height: 38vmax; bottom: -16vmax; left: -10vmax; background: color-mix(in srgb, var(--short) 55%, transparent); animation-delay: -8s; }
+  #auth .amesh { position: absolute; inset: 0; background-image: radial-gradient(color-mix(in srgb, var(--text) 12%, transparent) 1px, transparent 1px); background-size: 22px 22px;
+    -webkit-mask-image: radial-gradient(65% 60% at 50% 50%, #000, transparent); mask-image: radial-gradient(65% 60% at 50% 50%, #000, transparent); }
+
+  #auth .box { position: relative; width: 100%; max-width: 386px; background: var(--surface); border: 1px solid var(--line); border-radius: 26px;
+    box-shadow: var(--shadow); padding: 24px 24px 20px; overflow: hidden; cursor: text;
+    animation: boxIn .6s cubic-bezier(.2,.9,.25,1.05) both; transition: transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
+  #auth .box::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 4px; background: linear-gradient(90deg, var(--work), var(--long) 55%, var(--short)); }
   #auth.hidden .box { transform: translateY(-14px) scale(.97); }
-  @keyframes boxIn { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
-  #auth label, #auth input, #auth .go, #auth .tabs, #auth h1, #auth p.sub { animation: fadeUp .5s cubic-bezier(.2,.8,.2,1) both; }
-  #auth h1 { animation-delay: .05s } #auth p.sub { animation-delay: .1s } #auth .tabs { animation-delay: .15s }
-  #auth label:nth-of-type(1) { animation-delay: .2s } #auth input:nth-of-type(1) { animation-delay: .22s }
-  #auth label:nth-of-type(2) { animation-delay: .27s } #auth input:nth-of-type(2) { animation-delay: .29s }
-  #auth .go { animation-delay: .34s }
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  #auth input, #auth .go { transition: border-color .25s, box-shadow .25s, transform .2s, opacity .2s; }
-  #auth input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--work) 18%, transparent); }
-  #auth .go:hover { transform: translateY(-1px); } #auth .go:active { transform: scale(.98); }
-  #auth .tabs { position: relative; }
-  #auth .tabs button { position: relative; z-index: 1; transition: color .3s; }
-  #auth .tabs button.on { background: none; box-shadow: none; }
-  #auth .tabs .pillbg { position: absolute; top: 4px; bottom: 4px; width: calc(50% - 4px); right: 4px; background: var(--surface); border-radius: 9px; box-shadow: 0 1px 4px rgba(0,0,0,.12); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
-  #auth .tabs.su .pillbg { transform: translateX(calc(-100% )); }
-  #auth .msg { transition: opacity .3s; }
+  @keyframes boxIn { from { opacity: 0; transform: translateY(26px) scale(.94); } to { opacity: 1; transform: none; } }
+  #auth .box.err { animation: shake .45s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes shake { 15% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 65% { transform: translateX(-5px); } 85% { transform: translateX(3px); } }
+  #auth .box.done { animation: donePop .5s cubic-bezier(.2,.9,.25,1.3) both; }
+  @keyframes donePop { 45% { transform: scale(1.035); } }
+
+  #auth .brand { display: flex; align-items: center; gap: 12px; }
+  #auth .mark { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; color: #fff; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--work), color-mix(in srgb, var(--long) 70%, var(--work)));
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--work) 28%, transparent); animation: markIn .6s .12s cubic-bezier(.2,.9,.25,1.5) both; }
+  @keyframes markIn { from { opacity: 0; transform: scale(.55) rotate(-16deg); } }
+  #auth h1 { margin: 0; font-size: 20px; }
+  #auth p.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+  #auth .tabs { position: relative; display: flex; background: color-mix(in srgb, var(--text) 7%, transparent); border-radius: 14px; padding: 4px; margin-top: 16px; }
+  #auth .tabs button { position: relative; z-index: 1; flex: 1; border: 0; background: none; padding: 9px; border-radius: 11px; cursor: pointer; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--muted); transition: color .3s, transform .16s; }
+  #auth .tabs button:active { transform: scale(.95); }
+  #auth .tabs button.on { color: var(--text); }
+  #auth .tabs .pillbg { position: absolute; top: 4px; bottom: 4px; width: calc(50% - 4px); right: 4px; background: var(--surface); border-radius: 11px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.16), 0 0 0 1px color-mix(in srgb, var(--work) 14%, transparent); transition: transform .42s cubic-bezier(.2,.9,.25,1.12); }
+  #auth .tabs.su .pillbg { transform: translateX(-100%); }
+
+  #auth .fld { position: relative; margin-top: 12px; }
+  #auth .fld input { width: 100%; padding: 19px 14px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: color-mix(in srgb, var(--bg0) 55%, var(--surface));
+    color: var(--text); font: inherit; font-size: 16px; outline: none; direction: ltr; text-align: left; transition: border-color .25s, box-shadow .25s, background .25s; }
+  #auth .fld input.pw { padding-inline-end: 44px; }
+  #auth .fld label { position: absolute; inset-inline-start: 15px; top: 15px; font-size: 15px; color: var(--muted); pointer-events: none; transform-origin: right center;
+    transition: transform .22s cubic-bezier(.2,.9,.25,1.2), color .22s, top .22s; }
+  #auth .fld input:focus { border-color: var(--work); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--work) 15%, transparent); }
+  #auth .fld input:focus + label, #auth .fld input:not(:placeholder-shown) + label { top: 6px; transform: scale(.76); }
+  #auth .fld input:focus + label { color: var(--work); }
+  #auth .fld.bad input { border-color: var(--work); background: color-mix(in srgb, var(--work) 7%, var(--surface)); }
+  #auth .eye { position: absolute; inset-inline-end: 7px; top: 50%; transform: translateY(-50%); border: 0; background: none; cursor: pointer; color: var(--muted); padding: 8px; border-radius: 11px; transition: .2s; }
+  #auth .eye:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  #auth .eye:active { transform: translateY(-50%) scale(.9); }
+
+  #auth .go { position: relative; width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 15px; background: var(--work); color: #fff; font: inherit; font-size: 16px; font-weight: 700;
+    cursor: pointer; overflow: hidden; transition: transform .18s, box-shadow .3s, background .3s; box-shadow: 0 10px 26px color-mix(in srgb, var(--work) 28%, transparent); }
+  #auth .go:hover { transform: translateY(-2px); box-shadow: 0 16px 32px color-mix(in srgb, var(--work) 36%, transparent); }
+  #auth .go:active { transform: scale(.98); }
+  #auth .go:disabled { cursor: wait; }
+  #auth .go > span { display: inline-flex; align-items: center; gap: 8px; transition: opacity .2s, transform .28s; }
+  #auth .go .sp, #auth .go .ok { position: absolute; inset: 0; justify-content: center; opacity: 0; transform: translateY(10px); }
+  #auth .go.load > .lb, #auth .go.ok > .lb { opacity: 0; transform: translateY(-10px); }
+  #auth .go.load > .sp { opacity: 1; transform: none; }
+  #auth .go.ok { background: var(--short); } #auth .go.ok > .ok { opacity: 1; transform: none; }
+  #auth .go .sp i { width: 17px; height: 17px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; animation: rot .7s linear infinite; display: inline-block; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  #auth .msg { min-height: 20px; margin-top: 11px; font-size: 13px; color: var(--work); text-align: center; transition: opacity .3s; }
+  #auth .msg.ok { color: var(--short); }
+  #auth .hint { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  #auth .brand, #auth p.sub, #auth .tabs, #auth .fld, #auth .go, #auth .msg, #auth .hint { animation: fadeUp .5s cubic-bezier(.2,.8,.2,1) both; }
+  #auth p.sub { animation-delay: .07s } #auth .tabs { animation-delay: .13s }
+  #auth .f1 { animation-delay: .19s } #auth .f2 { animation-delay: .25s }
+  #auth .go { animation-delay: .31s } #auth .msg, #auth .hint { animation-delay: .36s }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { #auth *, #landing * { animation: none !important; transition: none !important; } }
 
   /* ---------- Landing (single screen — never scrolls) ---------- */
@@ -456,12 +494,56 @@
   #landing .mini span:nth-child(2) { --c: var(--short); } #landing .mini span:nth-child(3) { --c: var(--long); } #landing .mini span:nth-child(4) { --c: var(--work); }
   #landing footer { text-align: center; color: var(--muted); font-size: 12px; flex-shrink: 0; animation: fadeUp .7s .5s both; }
 
+  #landing .dots2 { display: flex; justify-content: center; gap: 7px; margin-top: 10px; }
+  #landing .dots2 span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  #landing .dots2 span.f { background: var(--work); }
+  #landing .frame .fh { margin-bottom: 10px; }
+  #landing .shot { width: clamp(258px, 44vh, 396px); }
+  /* feature preview switcher */
+  #landing .pv { position: relative; width: 100%; }
+  #landing .pv-tabs { position: relative; display: flex; gap: 2px; background: color-mix(in srgb, var(--text) 7%, transparent); border-radius: 13px; padding: 3px; margin-bottom: 12px; }
+  #landing .pv-tabs button { position: relative; z-index: 1; flex: 1; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; padding: 8px 2px; border-radius: 10px; color: var(--muted); transition: color .25s, transform .16s; }
+  #landing .pv-tabs button:active { transform: scale(.94); }
+  #landing .pv-tabs button.on { color: var(--text); }
+  #landing .pv-ind { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 10px; background: var(--surface); box-shadow: 0 3px 12px rgba(0,0,0,.16), 0 0 0 1px color-mix(in srgb, var(--work) 16%, transparent); transition: transform .4s cubic-bezier(.2,.9,.25,1.1), width .4s cubic-bezier(.2,.9,.25,1.1); z-index: 0; }
+  #landing .pv-prog { position: absolute; left: 4px; right: 4px; bottom: 2px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--work) 20%, transparent); overflow: hidden; }
+  #landing .pv-prog i { display: block; height: 100%; width: 0; background: var(--work); }
+  #landing .pv-prog.go i { animation: pvp 4.8s linear forwards; }
+  @keyframes pvp { from { width: 0 } to { width: 100% } }
+  #landing .frame { min-height: 258px; }
+  #landing .scr { display: none; }
+  #landing .scr.on { display: block; animation: scrIn .45s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes scrIn { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+  #landing .bars { display: flex; align-items: flex-end; gap: 6px; height: 92px; margin: 4px 0 12px; }
+  #landing .bars i { flex: 1; border-radius: 7px 7px 3px 3px; background: color-mix(in srgb, var(--work) 26%, transparent); }
+  #landing .bars i.hi { background: var(--work); }
+  #landing .miniheat { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; }
+  #landing .miniheat s { height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--text) 8%, transparent); display: block; text-decoration: none; }
+  #landing .miniheat s[data-l="1"] { background: color-mix(in srgb, var(--work) 32%, transparent); }
+  #landing .miniheat s[data-l="2"] { background: color-mix(in srgb, var(--work) 58%, transparent); }
+  #landing .miniheat s[data-l="3"] { background: var(--work); }
+  #landing .trow { display: flex; align-items: center; gap: 10px; font-size: 13.5px; padding: 9px 10px; border-radius: 12px; }
+  #landing .trow + .trow { margin-top: 5px; }
+  #landing .trow .g { color: var(--muted); opacity: .55; display: grid; place-items: center; }
+  #landing .trow .ck { width: 17px; height: 17px; border-radius: 50%; border: 2px solid var(--muted); flex-shrink: 0; }
+  #landing .trow.on { background: color-mix(in srgb, var(--work) 10%, transparent); color: var(--work); font-weight: 700; }
+  #landing .trow.on .ck { border-color: var(--work); }
+  #landing .trow.done { color: var(--muted); }
+  #landing .trow.done .ck { background: var(--short); border-color: var(--short); }
+  #landing .trow.done span:nth-child(3) { text-decoration: line-through; }
+  #landing .trow.lift { background: var(--surface); box-shadow: 0 16px 30px rgba(0,0,0,.2); border: 1px solid color-mix(in srgb, var(--work) 32%, transparent); animation: liftRow 3s ease-in-out infinite; z-index: 2; position: relative; }
+  @keyframes liftRow { 45% { transform: translateY(-11px) rotate(-.7deg); } }
+  #landing .trow.slot { border: 1.5px dashed color-mix(in srgb, var(--work) 45%, transparent); background: color-mix(in srgb, var(--work) 6%, transparent); }
+  #landing .trow.slot span { opacity: 0; }
   @media (max-width: 840px) {
     #landing .hero { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; text-align: center; gap: 8px; overflow: hidden; }
     #landing .copy { order: 1; } #landing .visual { order: 2; min-height: 0; overflow: hidden; }
     #landing .lead { margin-inline: auto; }
     #landing .cta, #landing .trust { justify-content: center; }
-    #landing .shot { width: clamp(178px, 26vh, 262px); }
+    #landing .shot { width: clamp(214px, 32vh, 300px); }
+    #landing .trust { display: none; }
+    #landing .frame { min-height: 232px; }
+    #landing .mini span:nth-child(n+5) { display: none; }
     #landing .frame { padding: 12px 14px 14px; border-radius: 22px; }
     #landing .ring2 { width: clamp(80px, 12vh, 126px); }
     #landing .srow:nth-child(5) { display: none; }
@@ -509,11 +591,6 @@
   body.locked .wrap, body.locked .handle, body.locked .drawer { visibility: hidden; }
   @media (prefers-reduced-motion: reduce) { .task-ghost, #taskList.sorting li.task.flip { transition: none; } li.task.settle, li.task.lifted::after { animation: none; } }
 
-  /* ---------- Scoreboard modal ---------- */
-  #m-score .sheet { max-width: 960px; height: 94dvh; }
-  .score-sheet { max-width: 960px; }
-  .score-actions { display: flex; align-items: center; gap: 2px; }
-  .score-frame { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 18px; background: var(--bg0); }
 
   /* ---------- Name gate + welcome ---------- */
   .gate { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 18px;
@@ -571,7 +648,7 @@
       <div class="copy">
         <div class="badge"><i></i>همگام‌سازی زنده بین گوشی و لپ‌تاپ</div>
         <h2>تمرکز عمیق،<br><em>یک پومودورو</em> در هر نوبت</h2>
-        <p class="lead">تایمر، لیست کارها، آمار و اسکوربورد در یک صفحه‌ی ساده. روی گوشی استارت بزن، روی لپ‌تاپ همان ثانیه را ببین.</p>
+        <p class="lead">تایمر، لیست کارها و آمار در یک صفحه‌ی ساده و خصوصی. روی گوشی استارت بزن، روی لپ‌تاپ همان ثانیه را ببین.</p>
         <div class="cta">
           <button class="btn" data-open="signup"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l12 7-12 7z"/></svg>شروع رایگان</button>
           <button class="btn ghost" data-open="login">حساب دارم</button>
@@ -585,19 +662,41 @@
 
       <div class="visual">
         <div class="shot">
-          <div class="frame">
-            <div class="fh"><b><i></i>پومودورو</b><span>دور ۳ از ۴</span></div>
-            <div class="ring2">
-              <svg viewBox="0 0 120 120"><circle class="st" cx="60" cy="60" r="52"/><circle class="sf" cx="60" cy="60" r="52"/></svg>
-              <div class="rc"><b>۱۸:۲۴</b><small>در حال تمرکز</small></div>
+          <div class="pv">
+            <div class="pv-tabs" id="pvTabs"><span class="pv-ind"></span><span class="pv-prog"><i></i></span>
+              <button class="on" data-v="timer">تایمر</button>
+              <button data-v="tasks">کارها</button>
+              <button data-v="stats">آمار</button>
             </div>
-            <div class="srow on"><span class="sc"></span><span>مرور فصل ۳ فیزیک</span></div>
-            <div class="srow"><span class="sc"></span><span>آزمون زبان — ۲۰ واژه</span></div>
-            <div class="srow done"><span class="sc"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5 9-10"/></svg></span><span>برنامه‌ریزی فردا</span></div>
+            <div class="frame">
+              <div class="scr on" data-s="timer">
+                <div class="fh"><b><i></i>پومودورو</b><span>دور ۳ از ۴</span></div>
+                <div class="ring2">
+                  <svg viewBox="0 0 120 120"><circle class="st" cx="60" cy="60" r="52"/><circle class="sf" cx="60" cy="60" r="52"/></svg>
+                  <div class="rc"><b>۱۸:۲۴</b><small>در حال تمرکز</small></div>
+                </div>
+                <div class="dots2"><span class="f"></span><span class="f"></span><span class="f"></span><span></span></div>
+              </div>
+
+              <div class="scr" data-s="tasks">
+                <div class="fh"><b><i></i>کارهای کشیدنی</b><span>۳ باقی‌مانده</span></div>
+                <div class="trow on"><span class="g"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></span><span class="ck"></span><span>مرور فصل ۳ فیزیک</span></div>
+                <div class="trow lift"><span class="g"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></span><span class="ck"></span><span>آزمون زبان — ۲۰ واژه</span></div>
+                <div class="trow slot"><span class="ck"></span><span>جای رها کردن</span></div>
+                <div class="trow done"><span class="g"></span><span class="ck"></span><span>برنامه‌ریزی فردا</span></div>
+              </div>
+
+              <div class="scr" data-s="stats">
+                <div class="fh"><b><i></i>آمار مطالعه</b><span>۳۰ روز اخیر</span></div>
+                <div class="bars"><i style="height:34%"></i><i style="height:58%"></i><i style="height:42%"></i><i style="height:76%"></i><i style="height:50%"></i><i class="hi" style="height:92%"></i><i style="height:64%"></i><i style="height:38%"></i><i class="hi" style="height:84%"></i><i style="height:46%"></i><i style="height:70%"></i><i style="height:30%"></i></div>
+                <div class="miniheat"></div>
+              </div>
+
+            </div>
           </div>
-          <span class="chip c1">✓ ۴ دور کامل امروز</span>
-          <span class="chip c2">🏆 رتبه طلایی</span>
-          <span class="chip c3">📈 ۲۵٪ بهتر از هفته قبل</span>
+          <span class="chip c1">✓ همگام روی همهٔ دستگاه‌ها</span>
+          <span class="chip c2">🔥 ۳ روز پیاپی</span>
+          <span class="chip c3">📈 ۲۵٪ بهتر از هفتهٔ قبل</span>
         </div>
       </div>
     </div>
@@ -606,25 +705,46 @@
       <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>تایمر همگام با ساعت سرور</span>
       <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M4 12h10M4 18h7M18 5v14M15 16l3 3 3-3"/></svg>کارهای کشیدنی</span>
       <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>آمار ساده و پیشرفته</span>
-      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M16 5h3v2a3 3 0 0 1-3 3M8 5H5v2a3 3 0 0 0 3 3M12 13v4M9 20h6"/></svg>اسکوربورد و نشان‌ها</span>
+      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>داده‌ها فقط پیش خودت</span>
+      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a5 5 0 0 0-9.6-1.6A4 4 0 1 0 7 16h11a3.5 3.5 0 0 0 0-7z"/></svg>همگام‌سازی ابری</span>
+      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>حالت شب و روز</span>
     </div>
     <footer>ساخته‌شده برای تمرکز بیشتر 🍅</footer>
   </div>
 </div>
 <div id="auth" class="pre">
+  <div class="abg" aria-hidden="true"><span class="ablob a1"></span><span class="ablob a2"></span><span class="amesh"></span></div>
   <form class="box" id="authForm" autocomplete="on">
-    <h1><i></i>پومودورو</h1>
-    <p class="sub" id="authSub">برای ذخیره آمار و کارهایت وارد شو</p>
+    <div class="brand">
+      <span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7c-4 0-7 2.7-7 6.5S8 21 12 21s7-3.7 7-7.5S16 7 12 7z"/><path d="M12 7c0-2 1.2-3.5 3-4"/><path d="M12 7c-.6-1.4-1.9-2.2-3.4-2.2"/></svg></span>
+      <div>
+        <h1 id="authTitle">ورود به پومودورو</h1>
+        <p class="sub" id="authSub">کارها، آمار و تایمر جاری‌ات روی همه دستگاه‌هاست.</p>
+      </div>
+    </div>
     <div class="tabs" id="authTabs"><span class="pillbg"></span>
       <button type="button" class="on" data-auth="login">ورود</button>
       <button type="button" data-auth="signup">ثبت‌نام</button>
     </div>
-    <label for="authUser">نام کاربری</label>
-    <input id="authUser" name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]+" title="فقط حروف انگلیسی، عدد، _ . -" />
-    <label for="authPass">رمز عبور</label>
-    <input id="authPass" name="password" type="password" autocomplete="current-password" required minlength="6" />
-    <button class="go" id="authGo" type="submit">ورود</button>
+    <div class="fld f1">
+      <input id="authUser" name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]+" title="فقط حروف انگلیسی، عدد، _ . -" placeholder=" " />
+      <label for="authUser">نام کاربری</label>
+    </div>
+    <div class="fld f2">
+      <input id="authPass" name="password" type="password" class="pw" autocomplete="current-password" required minlength="6" placeholder=" " />
+      <label for="authPass">رمز عبور</label>
+      <button type="button" class="eye" id="pwEye" title="نمایش رمز عبور" tabindex="-1">
+        <svg class="e-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="e-hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3 3l18 18M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-1.2M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.1 6.3A16.8 16.8 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 3.3-.6"/></svg>
+      </button>
+    </div>
+    <button class="go" id="authGo" type="submit">
+      <span class="lb">ورود</span>
+      <span class="sp"><i></i>لطفاً صبر کن…</span>
+      <span class="ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg><span id="authOkTxt">ورود موفق</span></span>
+    </button>
     <div class="msg" id="authMsg"></div>
+    <div class="hint">ایمیل و شماره تلفن لازم نیست — فقط نام کاربری و رمز.</div>
   </form>
 </div>
 <div class="wrap">
@@ -636,9 +756,6 @@
       </button>
       <button class="icon" data-open="stats" title="آمار">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-      </button>
-      <button class="icon" data-open="score" title="اسکوربورد">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M16 5h3v2a3 3 0 0 1-3 3M8 5H5v2a3 3 0 0 0 3 3"/><path d="M12 13v4M9 20h6"/></svg>
       </button>
       <button class="icon" data-open="settings" title="تنظیمات">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -792,20 +909,6 @@
   </div>
 </div>
 
-<!-- Scoreboard window -->
-<div class="modal" id="m-score">
-  <div class="sheet wide score-sheet">
-    <div class="sheet-head">
-      <h2>اسکوربورد</h2>
-      <div class="score-actions">
-        <button class="icon" id="scoreReload" title="به‌روزرسانی"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
-        <button class="icon" id="scoreOpen" title="باز کردن در تب جدید"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
-        <button class="icon" data-close><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      </div>
-    </div>
-    <iframe id="scoreFrame" class="score-frame" title="اسکوربورد" src="about:blank"></iframe>
-  </div>
-</div>
 
 <!-- Settings window -->
 <div class="modal" id="m-settings">
@@ -849,7 +952,7 @@
     </div>
 
     <div class="pane" data-p="data" hidden>
-      <div class="row"><span class="lb"><i class="ri"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></i><span class="tx">نام تو<span class="muted" style="display:block;font-size:12px;margin-top:2px">در خوش‌آمدگویی و اسکوربورد استفاده می‌شود</span></span></span><input type="text" id="nameEdit" maxlength="24" placeholder="اسم تو" style="width:120px;text-align:center" /></div>
+      <div class="row"><span class="lb"><i class="ri"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></i><span class="tx">نام تو<span class="muted" style="display:block;font-size:12px;margin-top:2px">در خوش‌آمدگویی و بالای پنل آمار استفاده می‌شود</span></span></span><input type="text" id="nameEdit" maxlength="24" placeholder="اسم تو" style="width:120px;text-align:center" /></div>
       <div class="row" style="border:0">
         <span class="lb"><i class="ri"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 6h18M7 22l-4-4 4-4M21 18H3"/></svg></i><span class="tx">ساعت مشترک همه دستگاه‌ها<span class="muted" id="syncHint" style="display:block;font-size:12px;margin-top:3px;line-height:1.7;font-weight:400"></span></span></span>
         <button class="pill" id="syncNow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>همین حالا</button>
@@ -929,7 +1032,7 @@ window.startPomodoro = (cloud) => {
     sessions: [],       // [{ ts, min, task, text }] — one entry per finished focus block
     credited: null,     // sid of the session already counted (stops double counting across devices)
     tomb: [],           // deleted task ids, so a delete syncs instead of coming back
-    profile: { name: '', asked: false }   // display name, used in the welcome + scoreboard
+    profile: { name: '', asked: false }   // display name, used in the welcome + stats header
   };
   const saved = store.get() || {};
   const S = {
@@ -1172,7 +1275,6 @@ window.startPomodoro = (cloud) => {
     const t = S.tasks.find(x => x.id === S.activeTask);
     $('current').textContent = t ? `در حال انجام: ${t.text}` : '';
     renderTime(); renderTasks(); renderStats(); renderSettings();
-    if ($('m-score').classList.contains('open')) pushScore();
   }
   let editing = null; // id of task being renamed
   let dragging = null;
@@ -1429,6 +1531,7 @@ window.startPomodoro = (cloud) => {
 
   function buildStats() {
     const adv = S.settings.statsMode === 'adv';
+    document.querySelector('#m-stats .sheet').classList.toggle('narrow', !adv);
     $('v-simple').hidden = adv;
     $('v-adv').hidden = !adv;
     if (adv) { buildAdv(); moveInd($('statRange')); }
@@ -1652,7 +1755,7 @@ window.startPomodoro = (cloud) => {
   const openModal = (n) => {
     $('m-' + n).classList.add('open');
     if (n === 'stats') { statsDirty = true; renderStats(); }
-    if (n === 'score') openScore();
+    if (n === 'settings') { moveInd($('setTab')); moveInd($('themeSeg')); }
   };
   const closeModals = () => { $('ctip').classList.remove('show'); document.querySelectorAll('.modal').forEach(m => m.classList.remove('open')); };
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openModal(b.dataset.open));
@@ -1669,41 +1772,15 @@ window.startPomodoro = (cloud) => {
   bindTabs('setTab', (v) => {
     setTab = v;
     document.querySelectorAll('#m-settings [data-p]').forEach(p => { p.hidden = p.dataset.p !== v; });
+    moveInd($('themeSeg'));
   });
 
-  // ---------- scoreboard: separate file, shown inside this page ----------
-  const scorePayload = () => ({
-    name: (S.profile.name || '').trim(),
-    theme: document.body.classList.contains('dark') ? 'dark' : 'light',
-    at: now(),
-    settings: { work: S.settings.work, dailyGoal: S.settings.dailyGoal, interval: S.settings.interval },
-    history: S.history,
-    sessions: (S.sessions || []).slice(-600),
-    tasks: (S.tasks || []).map(t => ({ id: t.id, text: t.text, done: !!t.done, pomos: t.pomos || 0 })),
-    timer: { running: !!S.timer.running, mode: S.timer.mode }
-  });
-  let scoreReady = false;
-  const pushScore = () => {
-    const p = scorePayload();
-    try { localStorage.setItem('pomo-score-cache', JSON.stringify(p)); } catch {}
-    const fr = $('scoreFrame');
-    if (scoreReady && fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'pomo-score', data: p }, '*');
-  };
-  const openScore = () => {
-    const fr = $('scoreFrame');
-    if (fr.dataset.loaded !== '1') { fr.src = 'scoreboard.html?embed=1'; fr.dataset.loaded = '1'; }
-    pushScore();
-  };
-  window.addEventListener('message', (e) => {
-    if (e.data && e.data.type === 'score-ready') { scoreReady = true; pushScore(); }
-  });
-  $('scoreReload').onclick = () => { $('scoreReload').classList.add('spin'); pushScore(); setTimeout(() => $('scoreReload').classList.remove('spin'), 700); };
-  $('scoreOpen').onclick = () => { try { window.open('scoreboard.html', '_blank'); } catch {} };
+  // ---------- display name (private: stored only in your own row) ----------
   $('nameEdit').onchange = () => {
     S.profile.name = $('nameEdit').value.trim().slice(0, 24);
     S.profile.asked = true;
     $('statHi').textContent = S.profile.name ? ' · ' + S.profile.name : '';
-    save(); pushScore();
+    save();
   };
 
   // ---------- name gate + welcome ----------
@@ -1874,6 +1951,7 @@ window.startPomodoro = (cloud) => {
   };
 
   lastSyncAt = now();
+  try { localStorage.removeItem('pomo-score-cache'); } catch {}   // leftover from the removed scoreboard
   setHi();
   $('nameEdit').value = firstName();
   document.querySelectorAll('#m-settings [data-p]').forEach(p => { p.hidden = p.dataset.p !== setTab; });
@@ -1920,16 +1998,76 @@ window.startPomodoro = (cloud) => {
     paintThemeIcon();
   };
 
+  // ----- landing: feature preview switcher (auto-rotating, pauses on hover) -----
+  const pvTabs = $('pvTabs');
+  if (pvTabs) {
+    const btns = [...pvTabs.querySelectorAll('button')];
+    const scr = [...document.querySelectorAll('#landing .scr')];
+    const ind = pvTabs.querySelector('.pv-ind'), prog = pvTabs.querySelector('.pv-prog');
+    const heat = document.querySelector('#landing .miniheat');
+    if (heat) heat.innerHTML = Array.from({ length: 28 }, (_, i) => `<s data-l="${[0, 1, 2, 3, 1, 0, 2, 3, 2, 1][i % 10]}"></s>`).join('');
+    let vi = 0, vt = null, paused = false;
+    const movePv = () => {
+      const on = btns[vi];
+      if (!on || !on.offsetWidth) return;
+      ind.style.width = on.offsetWidth + 'px';
+      ind.style.transform = `translateX(${on.offsetLeft}px)`;
+    };
+    const show = (i) => {
+      vi = (i + btns.length) % btns.length;
+      btns.forEach((b, j) => b.classList.toggle('on', j === vi));
+      scr.forEach((s, j) => s.classList.toggle('on', j === vi));
+      movePv();
+      clearTimeout(vt);
+      prog.classList.remove('go'); void prog.offsetWidth;
+      if (!paused) { prog.classList.add('go'); vt = setTimeout(() => show(vi + 1), 4800); }
+    };
+    const shot = document.querySelector('#landing .shot');
+    shot.addEventListener('mouseenter', () => { paused = true; clearTimeout(vt); prog.classList.remove('go'); });
+    shot.addEventListener('mouseleave', () => { paused = false; show(vi); });
+    btns.forEach((b, j) => b.onclick = () => show(j));
+    const start = () => show(vi);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(start); else setTimeout(start, 80);
+    window.addEventListener('resize', movePv);
+  }
+
   // ----- tabs -----
   let mode = 'login';
-  document.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => {
-    mode = b.dataset.auth;
-    document.querySelectorAll('[data-auth]').forEach(x => x.classList.toggle('on', x === b));
-    $('authTabs').classList.toggle('su', mode === 'signup');
-    $('authGo').textContent = mode === 'login' ? 'ورود' : 'ساخت حساب';
-    $('authPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  const AUTH_TXT = {
+    login: { title: 'ورود به پومودورو', sub: 'کارها، آمار و تایمر جاری‌ات روی همه دستگاه‌هاست.', go: 'ورود', ok: 'ورود موفق' },
+    signup: { title: 'حساب بساز', sub: 'یک نام کاربری و رمز انتخاب کن؛ ایمیل لازم نیست.', go: 'ساخت حساب', ok: 'حساب ساخته شد' }
+  };
+  const setAuthMode = (m) => {
+    mode = m;
+    document.querySelectorAll('[data-auth]').forEach(x => x.classList.toggle('on', x.dataset.auth === m));
+    $('authTabs').classList.toggle('su', m === 'signup');
+    $('authTitle').textContent = AUTH_TXT[m].title;
+    $('authSub').textContent = AUTH_TXT[m].sub;
+    $('authGo').querySelector('.lb').textContent = AUTH_TXT[m].go;
+    $('authOkTxt').textContent = AUTH_TXT[m].ok;
+    $('authPass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
     msg('');
-  });
+    document.querySelector('#auth .box').classList.remove('err');
+  };
+  document.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => setAuthMode(b.dataset.auth));
+
+  // ----- show / hide password -----
+  $('pwEye').onclick = () => {
+    const inp = $('authPass'), show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    $('pwEye').querySelector('.e-show').style.display = show ? 'none' : '';
+    $('pwEye').querySelector('.e-hide').style.display = show ? '' : 'none';
+    inp.focus();
+  };
+
+  // ----- click anywhere on the card (or the backdrop) to start typing -----
+  const focusField = () => {
+    const u = $('authUser'), p = $('authPass');
+    const t = !u.value ? u : (!p.value ? p : null);
+    if (t) t.focus();
+  };
+  $('authForm').addEventListener('click', (e) => { if (!e.target.closest('input, button, label, a')) focusField(); });
+  $('auth').addEventListener('click', (e) => { if (!e.target.closest('.box')) focusField(); });
 
   const toEmail = (u) => `${u.trim().toLowerCase()}@${EMAIL_DOMAIN}`;
   const errText = (e) => {
@@ -1942,20 +2080,32 @@ window.startPomodoro = (cloud) => {
     return 'خطا: ' + (e && e.message || 'نامشخص');
   };
 
+  const setGo = (cls) => { const g = $('authGo'); g.classList.remove('load', 'ok'); if (cls) g.classList.add(cls); };
   $('authForm').onsubmit = async (e) => {
     e.preventDefault();
-    const u = $('authUser').value, p = $('authPass').value;
-    $('authGo').disabled = true; msg('لطفاً صبر کن...', true);
+    const u = $('authUser').value, p = $('authPass').value, box = document.querySelector('#auth .box');
+    box.classList.remove('err');
+    $('authGo').disabled = true; setGo('load');
+    msg(mode === 'login' ? 'در حال ورود…' : 'در حال ساخت حساب…', true);
+    let text = '';
     try {
       const fn = mode === 'login' ? sb.auth.signInWithPassword : sb.auth.signUp;
       const { data, error } = await fn.call(sb.auth, { email: toEmail(u), password: p });
       if (error) throw error;
       if (!data.session) throw new Error('حساب ساخته شد ولی تأیید ایمیل در Supabase فعال است.');
+      setGo('ok'); msg('', true);
+      await new Promise((r) => setTimeout(r, 560));
       await boot(data.session);
     } catch (err) {
-      msg(errText(err));
+      text = errText(err); setGo(''); msg(text);
+      void box.offsetWidth; box.classList.add('err');
+      document.querySelectorAll('#auth .fld').forEach(f => f.classList.remove('bad'));
+      const bad = /رمز/.test(text) ? $('authPass') : $('authUser');
+      bad.closest('.fld').classList.add('bad');
+      try { bad.focus(); } catch {}
     } finally {
       $('authGo').disabled = false;
+      setTimeout(() => setGo(''), 900);
     }
   };
 
@@ -2041,12 +2191,12 @@ window.startPomodoro = (cloud) => {
     setInterval(() => { if (!document.hidden) pull(); }, 4000);
     setInterval(calibrate, 300000);
 
+
     started = true;
     $('auth').classList.add('hidden'); $('landing').classList.add('gone');
     document.body.classList.remove('locked');
     window.startPomodoro({
       uid, data: row ? row.data : null, save,
-      now: serverNow,
       clock: () => ({ off: clockOffset, rtt: clockRtt }),
       resync: async () => { await calibrate(); await flush(); await pull(true); return { off: clockOffset, rtt: clockRtt }; },
       onRemote: (cb) => { remoteCb = cb; }
