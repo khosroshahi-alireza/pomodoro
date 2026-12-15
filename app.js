@@ -184,7 +184,7 @@ window.startPomodoro = (cloud) => {
     master.gain.value = vol * 1.7;            // boosted, compressor keeps it clean but loud
     master.connect(comp); comp.connect(ctx.destination);
     const t0 = ctx.currentTime + 0.05;
-    const reps = force ? 1 : 3;               // real alarm = 3 bursts
+    const reps = force ? 1 : 2;               // real alarm = 2 short bursts
     for (let r = 0; r < reps; r++) ch.burst(ctx, master, t0 + r * ch.gap);
   }
   function notify(title, body) {
@@ -204,13 +204,14 @@ window.startPomodoro = (cloud) => {
     const body = finishedMode === 'work' ? 'چند نفس عمیق بکش، بعد ادامه بده.' : 'برگشتی؛ حالا عمیق تمرکز کن.';
     alarm();
     notify(title, body);
-    try { if (navigator.vibrate) navigator.vibrate([500, 250, 500, 250, 700]); } catch {}
+    try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch {}
     stopRing();
+    // two short, spaced-out repeats instead of ~20s of continuous noise
     ringTimer = setInterval(() => {
       alarm();
-      try { if (navigator.vibrate) navigator.vibrate([500, 250, 500]); } catch {}
-    }, 2800);
-    ringMax = setTimeout(stopRing, 20000);
+      try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch {}
+    }, 4000);
+    ringMax = setTimeout(stopRing, 8000);
   }
 
   // ---------- Theme ----------
