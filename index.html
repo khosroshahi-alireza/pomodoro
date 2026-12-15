@@ -163,16 +163,18 @@
       <button type="button" data-auth="signup">ثبت‌نام</button>
     </div>
     <div class="fld f1">
-      <input id="authUser" name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]+" title="فقط حروف انگلیسی، عدد، _ . -" placeholder=" " />
       <label for="authUser">نام کاربری</label>
+      <input id="authUser" name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]+" title="فقط حروف انگلیسی، عدد، _ . -" placeholder="مثلاً alireza" />
     </div>
     <div class="fld f2">
-      <input id="authPass" name="password" type="password" class="pw" autocomplete="current-password" required minlength="6" placeholder=" " />
       <label for="authPass">رمز عبور</label>
-      <button type="button" class="eye" id="pwEye" title="نمایش رمز عبور" tabindex="-1">
-        <svg class="e-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-        <svg class="e-hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3 3l18 18M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-1.2M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.1 6.3A16.8 16.8 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 3.3-.6"/></svg>
-      </button>
+      <div class="pwbox">
+        <input id="authPass" name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="حداقل ۶ کاراکتر" />
+        <button type="button" class="eye" id="pwEye" title="نمایش رمز عبور" tabindex="-1">
+          <svg class="e-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="e-hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3 3l18 18M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-1.2M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.1 6.3A16.8 16.8 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 3.3-.6"/></svg>
+        </button>
+      </div>
     </div>
     <button class="go" id="authGo" type="submit">
       <span class="lb">ورود</span>
@@ -440,23 +442,15 @@
 <!-- Welcome -->
 <div class="welcome" id="welcome">
   <div class="wcard">
-    <div class="wglow"></div>
-    <div class="wspark"><i></i><i></i><i></i><i></i></div>
-    <div class="wava"><span id="wAva">🍅</span><i class="wb">🍅</i></div>
-    <div class="wkicker">خوش آمدی</div>
-    <b id="wName">دوست من</b>
-    <small id="wMsg">آماده‌ای؟ یک پومودورو روشن کن.</small>
-    <div class="wbar"><i></i></div>
-  </div>
-</div>
-
-<!-- Time's up -->
-<div class="timesup" id="timesup">
-  <div class="tucard">
-    <div class="tu-emoji">☕</div>
-    <div class="tu-title">وقت استراحت است</div>
-    <div class="tu-sub">چند نفس عمیق بکش، چشم‌ها را ببند.</div>
-    <button class="tu-btn" id="tuDismiss">باشه</button>
+    <div class="wring">
+      <svg viewBox="0 0 44 44"><circle class="rbg" cx="22" cy="22" r="19"/><circle class="rfg" cx="22" cy="22" r="19"/></svg>
+      <span class="wava"><span id="wAva">🍅</span></span>
+    </div>
+    <div class="wtxt">
+      <b id="wName">علیرضا</b>
+      <small id="wMsg">آماده‌ای؟ یک پومودورو روشن کن.</small>
+    </div>
+    <button class="wclose" id="wClose" aria-label="بستن"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </div>
 <script src="app.js"></script>

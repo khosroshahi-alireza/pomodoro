@@ -148,13 +148,12 @@
     inp.focus();
   };
 
-  // ----- click anywhere in a field → focus THAT field; click the backdrop → first empty -----
+  // ----- click the empty part of a field → focus THAT field (labels/inputs handle themselves natively) -----
   const firstEmpty = () => { const u = $('authUser'), p = $('authPass'); return !u.value ? u : (!p.value ? p : null); };
   document.querySelectorAll('#auth .fld').forEach((fld) => {
-    fld.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button')) return;          // let the eye toggle work
-      const inp = fld.querySelector('input');
-      if (inp && document.activeElement !== inp) { e.preventDefault(); inp.focus(); }
+    fld.addEventListener('click', (e) => {
+      if (e.target.closest('input, button, label')) return;   // native focus/caret stays intact
+      const inp = fld.querySelector('input'); if (inp) inp.focus();
     });
   });
   $('auth').addEventListener('click', (e) => {

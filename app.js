@@ -179,34 +179,30 @@ window.startPomodoro = (cloud) => {
     const reps = force ? 1 : 3;               // real alarm = 3 bursts
     for (let r = 0; r < reps; r++) ch.burst(ctx, master, t0 + r * ch.gap);
   }
-  function notify(msg) {
-    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('پومودورو', { body: msg, tag: 'pomo', renotify: true }); } catch {}
+  function notify(title, body) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      new Notification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'pomo', renotify: true, vibrate: [400, 200, 400] });
+    } catch {}
   }
-  // ---------- "time's up": keeps ringing + shows a big overlay until dismissed ----------
+  // ---------- "time's up": loud repeating alarm + a real system notification (no blocking overlay) ----------
   let ringTimer = null, ringMax = null;
   function stopRing() {
     if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
     if (ringMax) { clearTimeout(ringMax); ringMax = null; }
-    const el = $('timesup'); if (el) el.classList.remove('show');
   }
   function ring(finishedMode) {
-    const title = finishedMode === 'work' ? 'وقت استراحت است' : 'وقت تمرکز است';
-    const sub = finishedMode === 'work' ? 'چند نفس عمیق بکش، چشم‌ها را ببند.' : 'برگشتی؛ حالا عمیق تمرکز کن.';
+    const title = finishedMode === 'work' ? 'پومودورو تمام شد ☕ وقت استراحت' : 'استراحت تمام شد 🎯 وقت تمرکز';
+    const body = finishedMode === 'work' ? 'چند نفس عمیق بکش، بعد ادامه بده.' : 'برگشتی؛ حالا عمیق تمرکز کن.';
     alarm();
+    notify(title, body);
     try { if (navigator.vibrate) navigator.vibrate([500, 250, 500, 250, 700]); } catch {}
     stopRing();
     ringTimer = setInterval(() => {
       alarm();
       try { if (navigator.vibrate) navigator.vibrate([500, 250, 500]); } catch {}
     }, 2800);
-    ringMax = setTimeout(stopRing, 26000);
-    const el = $('timesup');
-    if (el) {
-      el.querySelector('.tu-title').textContent = title;
-      el.querySelector('.tu-sub').textContent = sub;
-      el.querySelector('.tu-emoji').textContent = finishedMode === 'work' ? '☕' : '🎯';
-      el.classList.add('show');
-    }
+    ringMax = setTimeout(stopRing, 20000);
   }
 
   // ---------- Theme ----------
@@ -269,7 +265,7 @@ window.startPomodoro = (cloud) => {
       if (S.sessions.length > 1500) S.sessions = S.sessions.slice(-1500);
     }
     const next = nextMode(m);
-    if (!silent) { ring(m); notify(m === 'work' ? 'وقت استراحت است' : 'وقت تمرکز است'); }
+    if (!silent) { ring(m); }
     resetTimer(next);
     S.view = next;
     if (!silent && S.settings.autoStart) start();
@@ -1004,7 +1000,6 @@ window.startPomodoro = (cloud) => {
   };
   $('reset').onclick = () => { stopRing(); resetTimer(S.timer.mode); save(); render(); };
   $('skip').onclick = () => { stopRing(); const n = nextMode(S.timer.mode); resetTimer(n); S.view = n; save(); render(); };
-  $('tuDismiss').onclick = () => stopRing();
   $('resume').onclick = () => { S.view = S.timer.mode; save(); render(); };
   document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
     S.view = b.dataset.m;
@@ -1075,28 +1070,29 @@ window.startPomodoro = (cloud) => {
     setTimeout(() => { try { $('nameInput').focus(); } catch {} }, 420);
   };
   let wTimer = null;
+  const WDUR = 4600;
   const welcome = (name) => {
     const w = $('welcome');
     const nm = (name || '').trim();
-    $('wName').textContent = nm || 'دوست من';
+    $('wName').textContent = nm ? `خوش آمدی ${nm}` : 'خوش آمدی 👋';
     $('wAva').textContent = nm ? nm.charAt(0) : '🍅';
     const today = ((S.history || {})[dayKey()] || {}).pomos || 0;
     const h = new Date().getHours();
     const sal = h < 12 ? 'صبح بخیر' : h < 18 ? 'ظهر بخیر' : 'عصر بخیر';
     $('wMsg').textContent = S.timer.running ? 'تایمرت در حال اجراست ✓ ادامه بده.'
-      : today ? `${sal} ${nm || 'قهرمان'} — امروز ${fa(today)} پومودورو داشتی، رکورد بزن 💪`
-      : `${sal} ${nm || 'قهرمان'} — آماده‌ای؟ یک پومودورو روشن کن.`;
-    const bar = w.querySelector('.wbar i');
-    if (bar) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = ''; }
+      : today ? `${sal} — امروز ${fa(today)} پومودورو داشتی، رکورد بزن 💪`
+      : `${sal} — آماده‌ای؟ یک پومودورو روشن کن.`;
+    const ring = w.querySelector('.rfg');
+    if (ring) { ring.style.animation = 'none'; void ring.getBoundingClientRect(); ring.style.animation = ''; }
     w.classList.remove('out'); w.classList.add('show');
     clearTimeout(wTimer);
-    wTimer = setTimeout(dismissWelcome, 3600);
-    w.onclick = dismissWelcome;
+    wTimer = setTimeout(dismissWelcome, WDUR);
   };
   const dismissWelcome = () => {
     const w = $('welcome'); clearTimeout(wTimer);
     w.classList.add('out'); setTimeout(() => w.classList.remove('show', 'out'), 380);
   };
+  $('wClose').onclick = dismissWelcome;
   const savedName = firstName();
   $('nameGo').onclick = () => {
     const v = $('nameInput').value.trim().slice(0, 24);
