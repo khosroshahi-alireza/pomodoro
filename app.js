@@ -54,7 +54,7 @@ window.startPomodoro = (cloud) => {
   };
 
   const defaults = {
-    settings: { work: 25, short: 5, long: 15, interval: 4, autoStart: false, volume: 80, chime: 'classic', bgChange: true, theme: 'system', dailyGoal: 8, statsMode: 'simple' },
+    settings: { work: 25, short: 5, long: 15, interval: 4, autoStart: false, volume: 80, chime: 'classic', bgChange: false, theme: 'system', dailyGoal: 8, statsMode: 'simple' },
     // the active (running or paused) session — endAt is a server-clock instant shared by all devices
     timer: { mode: 'work', running: false, endAt: null, remaining: 25 * 60, cycle: 0, sid: null },
     view: 'work',       // the mode tab currently being looked at
@@ -162,6 +162,11 @@ window.startPomodoro = (cloud) => {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.05);
       g.gain.setValueAtTime(0.55, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.86);
       o.start(t); o.stop(t + 0.9);
+    } },
+    crystal: { name: 'کریستال', gap: 1.25, burst(ctx, out, t) {
+      // bright glassy ascending arpeggio + upper shimmer
+      [1046, 1318, 1568, 2093].forEach((f, i) => tone(ctx, out, 'sine', f, t + i * 0.12, 0.62, 0.6, 0.008));
+      [2093, 2637].forEach((f, i) => tone(ctx, out, 'sine', f, t + 0.06 + i * 0.12, 0.5, 0.24, 0.008));
     } }
   };
   function tone(ctx, out, type, freq, t, dur, peak, atk = 0.012) {
