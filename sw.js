@@ -19,6 +19,17 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // never touch supabase / CDN
+  // Ambient sounds are large + immutable -> cache-first so they download once and never again.
+  if (url.pathname.includes('/sounds/')) {
+    e.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        return res;
+      }))
+    );
+    return;
+  }
   e.respondWith(
     fetch(req)
       .then((res) => {

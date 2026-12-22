@@ -967,6 +967,25 @@ window.startPomodoro = (cloud) => {
       $('topTasks').innerHTML = '<div class="muted" style="font-size:13px">به هر کار پومودورو اختصاص بده تا اینجا رتبه‌بندی شود</div>';
     }
 
+    // ---------- sessions log (all pomodoros with start & end time) ----------
+    const allSess = (S.sessions || []).filter(s => s && s.ts).slice().sort((a, b) => b.ts - a.ts);
+    $('logSum').textContent = allSess.length ? `${fa(allSess.length)} پومودورو` : '';
+    if (allSess.length) {
+      let html = '', lastDay = '';
+      for (const s of allSess) {
+        const sd = new Date(s.ts), dk = dayKey(s.ts);
+        if (dk !== lastDay) { lastDay = dk; html += `<div class="logday">${longDate(sd)}</div>`; }
+        // ts is the completion (end) instant — derive the start from the actual focused minutes
+        const en = sd.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+        const st = new Date(s.ts - (s.min || 0) * 60000).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+        const nm = (s.text || 'پومودورو').replace(/</g, '&lt;');
+        html += `<div class="logrow"><div class="lt"><span class="dot"></span><span class="nm">${nm}</span></div><div class="lr"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${st} — ${en}</div><b class="ld">${fa(s.min || 0)}د</b></div>`;
+      }
+      $('logList').innerHTML = html;
+    } else {
+      $('logList').innerHTML = '<div class="muted" style="font-size:13px;padding:16px 4px">هنوز پومودورویی تمام نشده تا اینجا ثبت شود.</div>';
+    }
+
     // ---------- daily goal ----------
     const todayP = ((S.history || {})[todayK] || {}).pomos || 0;
     const hit = perDay.filter(x => goal && x.pomos >= goal).length;
@@ -1211,6 +1230,28 @@ window.startPomodoro = (cloud) => {
   // tasks drawer
   $('handle').onclick = () => { S.drawer = !S.drawer; save(); renderTasks(); };
 
+  // ---------- Ambient sound drawer ----------
+  const nAudios = {}; let nPlaying = null;
+  const nVol0 = Math.max(0, Math.min(100, parseInt(localStorage.getItem('pomo-noise-vol') ?? '70', 10)));
+  const setNVol = (v) => { localStorage.setItem('pomo-noise-vol', String(v)); if ($('noiseVolVal')) $('noiseVolVal').textContent = fa(v) + '٪'; for (const k in nAudios) nAudios[k].volume = (v / 100) * 0.9; };
+  const openNoise = () => { $('ndrawer').classList.add('open'); };
+  const closeNoise = () => { $('ndrawer').classList.remove('open'); }; // sound keeps playing — it's ambient
+  const stopSnd = () => { if (nPlaying) { nAudios[nPlaying].pause(); document.querySelector(`.nsound[data-snd="${nPlaying}"]`)?.classList.remove('playing'); nPlaying = null; } };
+  const playSnd = (key, src) => {
+    if (nPlaying === key) { stopSnd(); return; }
+    stopSnd();
+    let a = nAudios[key];
+    if (!a) { a = new Audio(src); a.loop = true; a.preload = 'auto'; nAudios[key] = a; a.addEventListener('error', () => { if (nPlaying === key) stopSnd(); }); }
+    a.volume = (parseInt(localStorage.getItem('pomo-noise-vol') ?? '70', 10) / 100) * 0.9;
+    a.play().then(() => { nPlaying = key; document.querySelector(`.nsound[data-snd="${key}"]`)?.classList.add('playing'); }).catch(() => {});
+  };
+  if ($('nhandle')) {
+    $('nhandle').onclick = () => $('ndrawer').classList.toggle('open');
+    $('noiseClose').onclick = closeNoise;
+    if ($('noiseVol')) { $('noiseVol').value = nVol0; setNVol(nVol0); $('noiseVol').oninput = () => setNVol(+$('noiseVol').value); }
+    document.querySelectorAll('.nsound').forEach(b => b.onclick = () => playSnd(b.dataset.snd, b.dataset.src));
+  }
+
   // ---------- Export / Import ----------
   $('exportBtn').onclick = () => {
     const payload = {
@@ -1251,7 +1292,7 @@ window.startPomodoro = (cloud) => {
   };
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (menuEl) { closeMenu(); return; } if (S.drawer && !document.querySelector('.modal.open')) { S.drawer = false; save(); renderTasks(); } return closeModals(); }
+    if (e.key === 'Escape') { if (menuEl) { closeMenu(); return; } if ($('ndrawer') && $('ndrawer').classList.contains('open')) { closeNoise(); return; } if (S.drawer && !document.querySelector('.modal.open')) { S.drawer = false; save(); renderTasks(); } return closeModals(); }
     if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) { e.preventDefault(); $('toggle').click(); }
   });
   window.addEventListener('beforeunload', save);
