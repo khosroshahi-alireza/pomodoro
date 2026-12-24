@@ -1,3 +1,10 @@
+# build / deps
+node_modules/
+dist/
+.vite/
+*.local
+
+# secrets — never commit
 .env
 .env.*
 !.env.example
@@ -5,3 +12,6 @@
 service_role*
 *.key
 *.pem
+
+# local snapshots
+backups/
