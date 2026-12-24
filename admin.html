@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>پنل ادمین</title>
+<style>
+  body{font-family:Vazirmatn,system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;background:#fafafa;color:#222}
+  input,button{font:inherit;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}
+  table{width:100%;border-collapse:collapse;margin-top:16px;background:#fff}
+  th,td{padding:8px 10px;border-bottom:1px solid #eee;text-align:right}
+  #msg{color:#c00;min-height:1.4em}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<h2>پنل ادمین</h2>
+<form id="login" onsubmit="return false">
+  <input id="u" placeholder="نام کاربری" autocomplete="username" required>
+  <input id="p" type="password" placeholder="رمز عبور" autocomplete="current-password" required>
+  <button>ورود</button>
+</form>
+<p id="msg"></p>
+<div id="panel" class="hide">
+  <button id="out">خروج</button>
+  <table><thead><tr><th>کاربر</th><th>آخرین استفاده</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>')</script>
+<script>window.supabase||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/supabase-js/2.45.4/umd/supabase.min.js"><\/script>')</script>
+<script>
+// Public values (same as auth.js). Access is enforced by the admin_last_seen() function on the server.
+if (!window.supabase) { document.getElementById('msg').textContent = 'کتابخانه Supabase بارگذاری نشد (اینترنت/فیلترشکن یا بلاک شدن CDN).'; throw new Error('supabase lib missing'); }
+const sb = window.supabase.createClient('https://tyyujvhoeoyirglluhfz.supabase.co', 'sb_publishable_rZTytzzsRNfnKurnY5l81g_5QcuDYjn');
+const $ = (id) => document.getElementById(id);
+const fmt = (t) => t ? new Date(t).toLocaleString('fa-IR') : '—';
+
+async function load() {
+  const { data, error } = await sb.rpc('admin_last_seen');
+  if (error) { $('msg').textContent = 'دسترسی ندارید.'; await sb.auth.signOut(); return; }
+  $('msg').textContent = '';
+  $('login').classList.add('hide'); $('panel').classList.remove('hide');
+  const tb = $('rows'); tb.replaceChildren();
+  for (const r of data) {
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = r.username;
+    tr.insertCell().textContent = fmt(r.last_seen);
+  }
+}
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  const email = $('u').value.trim().toLowerCase() + '@pomodoro-app.com';
+  $('msg').textContent = 'در حال ورود…';
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email, password: $('p').value });
+    if (error) { $('msg').textContent = 'ورود ناموفق: ' + error.message; return; }
+  } catch (err) { $('msg').textContent = 'خطای شبکه: ' + err.message; return; }
+  load();
+};
+$('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+sb.auth.getSession().then(({ data }) => { if (data.session) load(); });
+</script>
+</body>
+</html>
