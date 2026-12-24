@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>پومودورو</title>
+<style>
+  /* ---------- Theme palettes ---------- */
+  body {
+    --bg0: #faf7f4; --surface: #ffffff; --text: #1f1d1b; --muted: #8a847e; --line: #ece6e1;
+    --work: #ef5b4c; --short: #14a899; --long: #5b5ff0;
+    --shadow: 0 20px 60px rgba(40, 20, 10, .15);
+  }
+  body.dark {
+    --bg0: #141418; --surface: #1e1e24; --text: #f2efec; --muted: #8e8c96; --line: #2d2d35;
+    --work: #ff6b5c; --short: #2cc7b6; --long: #7b7fff;
+    --shadow: 0 20px 60px rgba(0, 0, 0, .5);
+  }
+  body.m-work  { --accent: var(--work); }
+  body.m-short { --accent: var(--short); }
+  body.m-long  { --accent: var(--long); }
+  body.a-work  { --active: var(--work); }
+  body.a-short { --active: var(--short); }
+  body.a-long  { --active: var(--long); }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-size: 17px;
+    font-family: Vazirmatn, "IRANSans", Tahoma, system-ui, sans-serif;
+    background: var(--bg0); color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color .8s ease, color .3s;
+  }
+  body.tinted { background: color-mix(in srgb, var(--active) 16%, var(--bg0)); }
+  .muted { color: var(--muted); }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 460px; margin: 0 auto; padding: 16px 20px 20px; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; }
+
+  /* ---------- Header ---------- */
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .brand { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .brand i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); display: inline-block; transition: .3s; }
+  .hicons { display: flex; gap: 4px; }
+  .icon { background: none; border: 0; cursor: pointer; color: var(--muted); padding: 9px; border-radius: 12px; display: grid; place-items: center; transition: .2s; }
+  .icon:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .icon:disabled { opacity: .3; pointer-events: none; }
+
+  /* ---------- Mode tabs ---------- */
+  .modes { display: flex; justify-content: center; gap: 6px; margin-bottom: 30px; background: color-mix(in srgb, var(--text) 5%, transparent); padding: 5px; border-radius: 999px; }
+  .modes button {
+    flex: 1; background: none; border: 0; color: var(--muted); padding: 10px 8px;
+    border-radius: 999px; cursor: pointer; font-size: 16px; transition: .25s; position: relative; white-space: nowrap;
+  }
+  .modes button.on { color: #fff; background: var(--accent); font-weight: 600; }
+  .modes button .live { position: absolute; top: 6px; left: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--active); animation: pulse 1.4s infinite; }
+  .modes button.on .live { background: #fff; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  /* ---------- Ring ---------- */
+  .ring { position: relative; width: min(300px, 80vw); aspect-ratio: 1; margin: 0 auto; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .track { stroke: var(--line); }
+  .ring .bar { stroke: var(--accent); transition: stroke-dashoffset .3s linear, stroke .3s; stroke-linecap: round; }
+  .ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .time { font-size: clamp(56px, 18vw, 76px); font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
+  .label { font-size: 16px; margin-top: 10px; color: var(--accent); font-weight: 600; }
+
+  .dots { display: flex; justify-content: center; gap: 8px; margin: 24px 0; }
+  .dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--line); transition: .3s; }
+  .dots span.f { background: var(--work); }
+
+  .controls { display: flex; justify-content: center; align-items: center; gap: 20px; }
+  .btn-main {
+    width: 150px; height: 56px; border-radius: 999px; border: 0; cursor: pointer; font-size: 19px; font-weight: 600;
+    background: var(--accent); color: #fff; transition: .25s;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .btn-main:active { transform: scale(.97); }
+
+  .resume {
+    display: none; margin: 18px auto 0; border: 0; cursor: pointer; font-size: 15px;
+    padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--active) 15%, transparent); color: var(--active);
+  }
+  .resume.show { display: block; }
+  .resume b { font-variant-numeric: tabular-nums; }
+  .current { text-align: center; font-size: 15px; margin-top: 16px; min-height: 20px; }
+
+  /* ---------- Tasks drawer (left edge, collapsible) ---------- */
+  .drawer {
+    position: fixed; top: 50%; left: 0; z-index: 8; display: flex; align-items: center; direction: ltr;
+    transform: translate(calc(-1 * min(340px, 84vw)), -50%); transition: transform .35s cubic-bezier(.2,.8,.2,1);
+  }
+  .drawer.open { transform: translate(0, -50%); }
+  .drawer .panel {
+    direction: rtl;
+    width: min(340px, 84vw); max-height: min(560px, 80dvh); display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--line); border-left: 0; border-radius: 0 22px 22px 0;
+    padding: 18px 18px 14px; box-shadow: var(--shadow);
+  }
+  .drawer .panel h3 { margin: 0 0 8px; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+  .drawer #taskList { overflow-y: auto; flex: 1; min-height: 40px; }
+  .handle {
+    align-self: center; border: 0; cursor: pointer; background: var(--accent); color: #fff;
+    width: 40px; padding: 14px 0; border-radius: 0 16px 16px 0; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    box-shadow: 4px 6px 18px color-mix(in srgb, var(--accent) 30%, transparent); font-size: 14px; transition: background .3s;
+  }
+  .handle .vt { writing-mode: vertical-rl; letter-spacing: 1px; }
+  .handle svg { transition: transform .35s; }
+  .drawer.open .handle svg.chev { transform: rotate(180deg); }
+  .t-edit { flex: 1; padding: 4px 2px !important; }
+  .pill { border: 1.5px solid var(--accent); color: var(--accent); background: none; border-radius: 10px; padding: 6px 14px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  .pill:hover { background: var(--accent); color: #fff; }
+  .add { display: flex; gap: 8px; margin-bottom: 8px; }
+  input[type=text], input[type=number] {
+    font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1.5px solid var(--line);
+    padding: 10px 2px; outline: none; width: 100%;
+  }
+  input:focus { border-color: var(--accent); }
+  .add button { background: var(--accent); color: #fff; border: 0; cursor: pointer; font-size: 22px; width: 42px; border-radius: 12px; flex-shrink: 0; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.task { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 16px; }
+  li.task:last-child { border-bottom: 0; }
+  li.task.active .t { color: var(--accent); font-weight: 700; }
+  li.task.done .t { text-decoration: line-through; color: var(--muted); }
+  li.task .t { flex: 1; }
+  .chk { width: 20px; height: 20px; border: 2px solid var(--muted); border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; }
+  li.done .chk { background: var(--short); border-color: var(--short); }
+  .del { opacity: .35; padding: 4px; } li.task:hover .del { opacity: 1; }
+  .empty { text-align: center; font-size: 15px; padding: 14px 0; }
+  .link { background: none; border: 0; font-size: 14px; cursor: pointer; color: var(--muted); margin-top: 10px; text-decoration: underline; }
+
+  /* ---------- Window (in-page modal) ---------- */
+  .modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+    background: rgba(10, 10, 15, .35); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .modal.open { opacity: 1; pointer-events: auto; }
+  .sheet { background: var(--surface); color: var(--text); width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto;
+    border-radius: 24px; padding: 20px 22px 24px; box-shadow: var(--shadow); transform: translateY(16px) scale(.97); transition: transform .25s; }
+  .modal.open .sheet { transform: none; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .sheet-head h2 { margin: 0; font-size: 20px; }
+
+  /* ---------- Stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; margin-bottom: 24px; }
+  .stats div { border-radius: 16px; padding: 14px 6px; }
+  .stats div:nth-child(1) { background: color-mix(in srgb, var(--work) 13%, transparent); }
+  .stats div:nth-child(2) { background: color-mix(in srgb, var(--short) 13%, transparent); }
+  .stats div:nth-child(3) { background: color-mix(in srgb, var(--long) 13%, transparent); }
+  .stats b { display: block; font-size: 28px; font-weight: 600; }
+  .stats small { font-size: 13px; }
+  .chart { display: flex; align-items: flex-end; gap: 8px; height: 140px; }
+  .chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; font-size: 13px; }
+  .chart .b { width: 100%; max-width: 30px; background: color-mix(in srgb, var(--work) 35%, transparent); border-radius: 6px; min-height: 4px; }
+  .chart .col.today .b { background: var(--work); }
+
+  /* ---------- Settings ---------- */
+  .group { font-size: 13px; color: var(--muted); margin: 18px 0 4px; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; font-size: 16px; border-bottom: 1px solid var(--line); }
+  .row input[type=number] { width: 70px; text-align: center; }
+  .switch { width: 44px; height: 26px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; border: 0; transition: .2s; flex-shrink: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { right: 21px; }
+  .seg { display: flex; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 12px; padding: 3px; }
+  .seg button { border: 0; background: none; cursor: pointer; padding: 6px 12px; border-radius: 9px; font-size: 14px; color: var(--muted); }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .vol { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
+  .vol input { width: 140px; accent-color: var(--accent); }
+  .vol .test { border: 1px solid var(--line); background: none; border-radius: 10px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
+</style>
+<style>
+  /* ---------- Login overlay ---------- */
+  #auth { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg0); }
+  #auth.hidden { display: none; }
+  #auth .box { width: 100%; max-width: 360px; background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 28px 24px; }
+  #auth h1 { margin: 0 0 4px; font-size: 22px; display: flex; align-items: center; gap: 8px; }
+  #auth h1 i { width: 12px; height: 12px; border-radius: 50%; background: var(--work); display: inline-block; }
+  #auth p.sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+  #auth .tabs { display: flex; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+  #auth .tabs button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 14px; color: var(--muted); }
+  #auth .tabs button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  #auth label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+  #auth input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg0); color: var(--text); font: inherit; font-size: 16px; outline: none; direction: ltr; text-align: left; }
+  #auth input:focus { border-color: var(--work); }
+  #auth .go { width: 100%; margin-top: 18px; padding: 13px; border: 0; border-radius: 14px; background: var(--work); color: #fff; font: inherit; font-size: 16px; cursor: pointer; }
+  #auth .go:disabled { opacity: .6; cursor: wait; }
+  #auth .msg { min-height: 20px; margin-top: 12px; font-size: 13px; color: var(--work); text-align: center; }
+  #auth .msg.ok { color: var(--short); }
+  #auth { transition: opacity .45s ease, visibility .45s; }
+  #auth.hidden { display: flex; opacity: 0; visibility: hidden; pointer-events: none; }
+  #auth.pre { opacity: 0; visibility: hidden; pointer-events: none; }
+  #auth .box { animation: boxIn .6s cubic-bezier(.2,.8,.2,1) both; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  #auth.hidden .box { transform: translateY(-14px) scale(.97); }
+  @keyframes boxIn { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
+  #auth label, #auth input, #auth .go, #auth .tabs, #auth h1, #auth p.sub { animation: fadeUp .5s cubic-bezier(.2,.8,.2,1) both; }
+  #auth h1 { animation-delay: .05s } #auth p.sub { animation-delay: .1s } #auth .tabs { animation-delay: .15s }
+  #auth label:nth-of-type(1) { animation-delay: .2s } #auth input:nth-of-type(1) { animation-delay: .22s }
+  #auth label:nth-of-type(2) { animation-delay: .27s } #auth input:nth-of-type(2) { animation-delay: .29s }
+  #auth .go { animation-delay: .34s }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  #auth input, #auth .go { transition: border-color .25s, box-shadow .25s, transform .2s, opacity .2s; }
+  #auth input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--work) 18%, transparent); }
+  #auth .go:hover { transform: translateY(-1px); } #auth .go:active { transform: scale(.98); }
+  #auth .tabs { position: relative; }
+  #auth .tabs button { position: relative; z-index: 1; transition: color .3s; }
+  #auth .tabs button.on { background: none; box-shadow: none; }
+  #auth .tabs .pillbg { position: absolute; top: 4px; bottom: 4px; width: calc(50% - 4px); right: 4px; background: var(--surface); border-radius: 9px; box-shadow: 0 1px 4px rgba(0,0,0,.12); transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+  #auth .tabs.su .pillbg { transform: translateX(calc(-100% )); }
+  #auth .msg { transition: opacity .3s; }
+  @media (prefers-reduced-motion: reduce) { #auth *, #landing * { animation: none !important; transition: none !important; } }
+
+  /* ---------- Landing ---------- */
+  #landing { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg0); color: var(--text); transition: opacity .5s ease, visibility .5s; }
+  #landing.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+  #landing.pre { opacity: 0; }
+  #landing .in { max-width: 920px; margin: 0 auto; padding: 24px 20px 60px; }
+  #landing nav { display: flex; justify-content: space-between; align-items: center; }
+  #landing .logo { font-weight: 700; font-size: 18px; display: flex; gap: 8px; align-items: center; }
+  #landing .logo i { width: 12px; height: 12px; border-radius: 50%; background: var(--work); }
+  #landing .btn { border: 0; cursor: pointer; font: inherit; border-radius: 14px; padding: 12px 22px; background: var(--work); color: #fff; font-size: 16px; transition: transform .2s, box-shadow .3s; box-shadow: 0 6px 20px color-mix(in srgb, var(--work) 35%, transparent); }
+  #landing .btn:hover { transform: translateY(-2px); } #landing .btn:active { transform: scale(.97); }
+  #landing .btn.ghost { background: transparent; color: var(--text); box-shadow: none; border: 1px solid var(--line); padding: 8px 16px; font-size: 14px; }
+  #landing .hero { text-align: center; padding: 56px 0 40px; }
+  #landing h2 { font-size: clamp(30px, 6vw, 52px); line-height: 1.3; margin: 24px 0 14px; animation: fadeUp .7s .1s both; }
+  #landing .lead { color: var(--muted); font-size: 18px; max-width: 520px; margin: 0 auto 28px; animation: fadeUp .7s .2s both; }
+  #landing .cta { animation: fadeUp .7s .3s both; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #landing .demo { position: relative; width: 190px; height: 190px; margin: 0 auto; animation: fadeUp .7s both; }
+  #landing .demo svg { transform: rotate(-90deg); }
+  #landing .demo circle { fill: none; stroke-width: 10; }
+  #landing .demo .b { stroke: var(--line); } #landing .demo .f { stroke: var(--work); stroke-linecap: round; stroke-dasharray: 534; animation: ringDemo 6s ease-in-out infinite; }
+  @keyframes ringDemo { 0% { stroke-dashoffset: 534; } 85%, 100% { stroke-dashoffset: 120; } }
+  #landing .demo b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 38px; font-weight: 700; }
+  #landing .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 30px; }
+  #landing .feat { background: var(--surface); border-radius: 20px; padding: 22px; box-shadow: var(--shadow); opacity: 0; transform: translateY(18px); transition: opacity .6s, transform .6s cubic-bezier(.2,.8,.2,1); }
+  #landing .feat.in { opacity: 1; transform: none; }
+  #landing .feat .e { font-size: 28px; } #landing .feat h3 { margin: 10px 0 6px; font-size: 17px; } #landing .feat p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+  #landing footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 44px; }
+
+  /* ---------- Task drag ---------- */
+  .grip { cursor: grab; touch-action: none; color: var(--muted); opacity: .5; padding: 4px; display: grid; place-items: center; user-select: none; }
+  li.task:hover .grip { opacity: 1; }
+  li.task { transition: background .2s, box-shadow .2s, transform .2s; }
+  li.task.dragging { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: 0 6px 20px rgba(0,0,0,.18); transform: scale(1.02); position: relative; z-index: 2; }
+  .chk { transition: background .25s, border-color .25s, transform .25s; } .chk:active { transform: scale(.85); }
+  body.locked .wrap, body.locked .handle, body.locked .drawer { visibility: hidden; }
+</style>
+</head>
+<body class="m-work a-work locked">
+<div id="landing" class="pre">
+  <div class="in">
+    <nav><div class="logo"><i></i>پومودورو</div><button class="btn ghost" data-open="login">ورود</button></nav>
+    <section class="hero">
+      <div class="demo"><svg width="190" height="190" viewBox="0 0 190 190"><circle class="b" cx="95" cy="95" r="85"/><circle class="f" cx="95" cy="95" r="85"/></svg><b>۲۵:۰۰</b></div>
+      <h2>تمرکز عمیق، یک پومودورو در هر نوبت</h2>
+      <p class="lead">تایمر ساده و زیبا با مدیریت کارها، آمار روزانه و همگام‌سازی ابری؛ از هر دستگاهی ادامه بده.</p>
+      <div class="cta"><button class="btn" data-open="signup">شروع رایگان</button><button class="btn ghost" data-open="login">حساب دارم</button></div>
+    </section>
+    <section class="feats">
+      <div class="feat"><div class="e">⏱️</div><h3>تایمر هوشمند</h3><p>تمرکز، استراحت کوتاه و بلند با شروع خودکار و صدای قابل تنظیم.</p></div>
+      <div class="feat"><div class="e">✅</div><h3>لیست کارها</h3><p>کارها را اضافه کن، با کشیدن مرتب کن و به هر کار پومودورو اختصاص بده.</p></div>
+      <div class="feat"><div class="e">📊</div><h3>آمار روزانه</h3><p>ببین هر روز چند پومودورو و چند دقیقه تمرکز داشتی.</p></div>
+      <div class="feat"><div class="e">☁️</div><h3>همگام‌سازی ابری</h3><p>اطلاعاتت با حساب کاربری ذخیره می‌شود و همه‌جا همراهته.</p></div>
+    </section>
+    <footer>ساخته‌شده برای تمرکز بیشتر 🍅</footer>
+  </div>
+</div>
+<div id="auth" class="pre">
+  <form class="box" id="authForm" autocomplete="on">
+    <h1><i></i>پومودورو</h1>
+    <p class="sub" id="authSub">برای ذخیره آمار و کارهایت وارد شو</p>
+    <div class="tabs" id="authTabs"><span class="pillbg"></span>
+      <button type="button" class="on" data-auth="login">ورود</button>
+      <button type="button" data-auth="signup">ثبت‌نام</button>
+    </div>
+    <label for="authUser">نام کاربری</label>
+    <input id="authUser" name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]+" title="فقط حروف انگلیسی، عدد، _ . -" />
+    <label for="authPass">رمز عبور</label>
+    <input id="authPass" name="password" type="password" autocomplete="current-password" required minlength="6" />
+    <button class="go" id="authGo" type="submit">ورود</button>
+    <div class="msg" id="authMsg"></div>
+  </form>
+</div>
+<div class="wrap">
+  <header>
+    <div class="brand"><i></i>پومودورو</div>
+    <div class="hicons">
+      <button class="icon" id="themeQuick" title="حالت روشن/تیره">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon" data-open="stats" title="آمار">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      </button>
+      <button class="icon" data-open="settings" title="تنظیمات">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <button class="icon" id="logoutBtn" title="خروج از حساب">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="modes" id="modes">
+    <button data-m="work">تمرکز</button>
+    <button data-m="short">استراحت کوتاه</button>
+    <button data-m="long">استراحت بلند</button>
+  </div>
+
+  <div class="ring">
+    <svg viewBox="0 0 240 240">
+      <circle class="track" cx="120" cy="120" r="110" fill="none" stroke-width="6" />
+      <circle class="bar" id="bar" cx="120" cy="120" r="110" fill="none" stroke-width="6" />
+    </svg>
+    <div class="center">
+      <div class="time" id="time">۲۵:۰۰</div>
+      <div class="label" id="label">آماده</div>
+    </div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="controls">
+    <button class="icon" id="reset" title="شروع دوباره">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <button class="btn-main" id="toggle">شروع</button>
+    <button class="icon" id="skip" title="رد کردن">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 5l-10 7 10 7z"/><path d="M6 5v14"/></svg>
+    </button>
+  </div>
+  <button class="resume" id="resume"></button>
+  <div class="current muted" id="current"></div>
+</div>
+
+<!-- Tasks drawer -->
+<aside class="drawer" id="drawer">
+  <div class="panel">
+    <h3>کارها <span class="muted" style="font-size:13px;font-weight:400">برای ویرایش دوبار کلیک کنید</span></h3>
+    <form class="add" id="addForm">
+      <input type="text" id="taskInput" placeholder="کار جدید…" autocomplete="off" />
+      <button type="submit">+</button>
+    </form>
+    <ul id="taskList"></ul>
+    <button class="link" id="clearDone">پاک کردن کارهای انجام‌شده</button>
+  </div>
+  <button class="handle" id="handle" title="کارها">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
+    <span class="vt">کارها</span>
+    <span id="taskCount" style="font-weight:700"></span>
+    <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+</aside>
+
+<!-- Stats window -->
+<div class="modal" id="m-stats">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>آمار</h2>
+      <button class="icon" data-close><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="stats">
+      <div><b id="sToday">۰</b><small class="muted">پومودوروی امروز</small></div>
+      <div><b id="sMin">۰</b><small class="muted">دقیقه امروز</small></div>
+      <div><b id="sTotal">۰</b><small class="muted">کل پومودوروها</small></div>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div class="row" style="border:0;margin-top:14px"><span class="muted">روزهای پیاپی</span><b id="sStreak">۰</b></div>
+  </div>
+</div>
+
+<!-- Settings window -->
+<div class="modal" id="m-settings">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>تنظیمات</h2>
+      <button class="icon" data-close><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <div class="group">زمان‌بندی (دقیقه)</div>
+    <div class="row"><span>تمرکز</span><input type="number" min="1" max="120" data-s="work" /></div>
+    <div class="row"><span>استراحت کوتاه</span><input type="number" min="1" max="60" data-s="short" /></div>
+    <div class="row"><span>استراحت بلند</span><input type="number" min="1" max="60" data-s="long" /></div>
+    <div class="row"><span>استراحت بلند بعد از چند دور</span><input type="number" min="2" max="10" data-s="interval" /></div>
+    <div class="row"><span>شروع خودکار دور بعد</span><button class="switch" data-sw="autoStart"></button></div>
+
+    <div class="group">صدا</div>
+    <div class="row">
+      <span>صدای هشدار</span>
+      <div class="vol">
+        <span class="muted" id="volVal" style="min-width:34px;text-align:center"></span>
+        <input type="range" min="0" max="100" step="5" id="volume" />
+        <button class="test" id="testSound">تست</button>
+      </div>
+    </div>
+
+    <div class="group">ظاهر</div>
+    <div class="row"><span>تغییر رنگ پس‌زمینه هنگام اجرا</span><button class="switch" data-sw="bgChange"></button></div>
+    <div class="row">
+      <span>حالت نمایش</span>
+      <div class="seg" id="themeSeg">
+        <button data-th="light">روشن</button>
+        <button data-th="dark">تیره</button>
+        <button data-th="system">خودکار</button>
+      </div>
+    </div>
+
+    <div class="group">داده‌ها</div>
+    <div class="row" style="border:0">
+      <span>انتقال به مرورگر دیگر</span>
+      <div style="display:flex;gap:8px">
+        <button class="pill" id="exportBtn">خروجی</button>
+        <button class="pill" id="importBtn">ورود</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
+      </div>
+    </div>
+    <div class="muted" style="font-size:13px;line-height:1.8">فایل خروجی شامل آمار مطالعه، کارها و تنظیمات است. با «ورود» در هر مرورگری، آمار با داده‌های فعلی ادغام می‌شود.</div>
+
+    <button class="link" id="resetAll">پاک کردن همه داده‌ها</button>
+  </div>
+</div>
+
+<script>
+// The app is started by the auth script below once the user has logged in.
+// cloud = { uid, data, save(state) }
+window.startPomodoro = (cloud) => {
+  // ---------- Storage (per-user localStorage cache + cloud sync) ----------
+  const KEY = 'minimal-pomodoro-v1:' + cloud.uid;
+  const mem = {};
+  const store = {
+    get() {
+      let local = null;
+      try { local = JSON.parse(localStorage.getItem(KEY)); } catch { local = mem[KEY] || null; }
+      const c = cloud.data;
+      if (c && local) return (local.savedAt || 0) > (c.savedAt || 0) ? local : c;
+      return c || local || null;
+    },
+    set(v) {
+      v.savedAt = Date.now();
+      try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { mem[KEY] = v; }
+      cloud.save(v);
+    }
+  };
+
+  const defaults = {
+    settings: { work: 25, short: 5, long: 15, interval: 4, autoStart: false, volume: 80, bgChange: true, theme: 'system' },
+    // the active (running or paused) session
+    timer: { mode: 'work', running: false, endAt: null, remaining: 25 * 60, cycle: 0 },
+    view: 'work',       // the mode tab currently being looked at
+    drawer: false,      // tasks drawer open?
+    tasks: [],
+    activeTask: null,
+    history: {}         // { 'YYYY-MM-DD': { pomos, minutes } }
+  };
+  const saved = store.get() || {};
+  const S = {
+    ...defaults, ...saved,
+    settings: { ...defaults.settings, ...(saved.settings || {}) },
+    timer: { ...defaults.timer, ...(saved.timer || {}) }
+  };
+  // migrate from v1 "sound" toggle
+  if (saved.settings && saved.settings.sound === false && saved.settings.volume === undefined) S.settings.volume = 0;
+  delete S.settings.sound; delete S.tab;
+  if (!saved.view) S.view = S.timer.mode;
+  const save = () => store.set(S);
+
+  // ---------- Helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const fa = (v) => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmt = (s) => fa(`${pad(Math.floor(s / 60))}:${pad(s % 60)}`);
+  const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dur = (m) => S.settings[m] * 60;
+  const labels = { work: 'تمرکز', short: 'استراحت کوتاه', long: 'استراحت بلند' };
+  const C = 2 * Math.PI * 110;
+  $('bar').style.strokeDasharray = C;
+
+  const remaining = () => S.timer.running
+    ? Math.max(0, Math.round((S.timer.endAt - Date.now()) / 1000))
+    : S.timer.remaining;
+  // true if the active session has been started (running or paused mid-way)
+  const inProgress = () => S.timer.running || S.timer.remaining < dur(S.timer.mode);
+  const onActive = () => S.view === S.timer.mode;
+
+  // ---------- Sound (loud, adjustable) ----------
+  let actx = null;
+  function audio() {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+    return actx;
+  }
+  function alarm(force) {
+    const vol = S.settings.volume / 100;
+    if (!vol) return;
+    const ctx = audio(); if (!ctx) return;
+    const master = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
+    master.gain.value = vol * 1.6;            // boosted, compressor keeps it clean
+    master.connect(comp); comp.connect(ctx.destination);
+    const now = ctx.currentTime + 0.05;
+    const reps = force ? 1 : 3;               // real alarm = 3 bursts (~3.5s)
+    for (let r = 0; r < reps; r++) {
+      [0, 0.18, 0.36].forEach((t, i) => {
+        const st = now + r * 1.1 + t;
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'square';
+        o.frequency.value = i === 2 ? 1320 : 990;
+        o.connect(g); g.connect(master);
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.exponentialRampToValueAtTime(0.5, st + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + 0.16);
+        o.start(st); o.stop(st + 0.17);
+      });
+    }
+  }
+  function notify(msg) {
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('پومودورو', { body: msg }); } catch {}
+  }
+
+  // ---------- Theme ----------
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    const t = S.settings.theme;
+    const dark = t === 'dark' || (t === 'system' && mq.matches);
+    document.body.classList.toggle('dark', dark);
+  }
+  mq.addEventListener && mq.addEventListener('change', applyTheme);
+
+  // ---------- Timer logic ----------
+  function resetTimer(m) {
+    S.timer.mode = m;
+    S.timer.running = false;
+    S.timer.endAt = null;
+    S.timer.remaining = dur(m);
+  }
+  function start() {
+    audio(); // unlock audio on user gesture so the alarm can play later
+    if (S.timer.remaining <= 0) S.timer.remaining = dur(S.timer.mode);
+    S.timer.endAt = Date.now() + S.timer.remaining * 1000;
+    S.timer.running = true;
+    try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {}
+    save(); render();
+  }
+  function pause() {
+    S.timer.remaining = remaining();
+    S.timer.running = false;
+    S.timer.endAt = null;
+    save(); render();
+  }
+  function nextMode(m) {
+    if (m === 'work') { S.timer.cycle++; return S.timer.cycle % S.settings.interval === 0 ? 'long' : 'short'; }
+    if (m === 'long') S.timer.cycle = 0;
+    return 'work';
+  }
+  function complete(silent = false) {
+    const m = S.timer.mode;
+    if (m === 'work') {
+      const k = dayKey();
+      const h = S.history[k] || { pomos: 0, minutes: 0 };
+      h.pomos++; h.minutes += S.settings.work;
+      S.history[k] = h;
+      const t = S.tasks.find(x => x.id === S.activeTask);
+      if (t) t.pomos = (t.pomos || 0) + 1;
+    }
+    const next = nextMode(m);
+    if (!silent) { alarm(); notify(m === 'work' ? 'وقت استراحت است' : 'وقت تمرکز است'); }
+    resetTimer(next);
+    S.view = next;
+    if (!silent && S.settings.autoStart) start();
+    save(); render();
+  }
+
+  // Resume after reopen: if a session finished while the app was closed, credit it.
+  if (S.timer.running && S.timer.endAt <= Date.now()) complete(true);
+
+  setInterval(() => {
+    if (!S.timer.running) return;
+    if (remaining() <= 0) complete(); else renderTime();
+  }, 250);
+
+  // ---------- Rendering ----------
+  function renderTime() {
+    const active = onActive();
+    const r = active ? remaining() : dur(S.view);
+    $('time').textContent = fmt(r);
+    $('bar').style.strokeDashoffset = C * (1 - r / dur(S.view));
+    // tab title: show only break countdown, never the focus time
+    document.title = (S.timer.running && S.timer.mode !== 'work')
+      ? `${fmt(remaining())} · ${labels[S.timer.mode]}`
+      : 'پومودورو';
+    if (!active && inProgress()) {
+      $('resume').innerHTML = `${S.timer.running ? '▶' : '❚❚'} ${labels[S.timer.mode]} <b>${fmt(remaining())}</b> — بازگشت`;
+    }
+  }
+  function render() {
+    const b = document.body, active = onActive();
+    b.classList.remove('m-work', 'm-short', 'm-long', 'a-work', 'a-short', 'a-long');
+    b.classList.add('m-' + S.view, 'a-' + S.timer.mode);
+    b.classList.toggle('tinted', S.timer.running && S.settings.bgChange);
+    applyTheme();
+
+    document.querySelectorAll('#modes button').forEach(btn => {
+      btn.classList.toggle('on', btn.dataset.m === S.view);
+      const live = btn.dataset.m === S.timer.mode && S.timer.running;
+      let dot = btn.querySelector('.live');
+      if (live && !dot) { dot = document.createElement('span'); dot.className = 'live'; btn.appendChild(dot); }
+      if (!live && dot) dot.remove();
+    });
+
+    const partial = active && S.timer.remaining < dur(S.timer.mode);
+    $('toggle').textContent = active && S.timer.running ? 'توقف' : (partial ? 'ادامه' : 'شروع');
+    $('label').textContent = active
+      ? (S.timer.running ? labels[S.view] : (partial ? 'متوقف' : 'آماده'))
+      : labels[S.view];
+    $('reset').disabled = !active || !inProgress();
+    $('skip').disabled = !active;
+    $('resume').classList.toggle('show', !active && inProgress());
+
+    const dots = $('dots'); dots.innerHTML = '';
+    const done = S.timer.cycle % S.settings.interval || (S.timer.cycle && S.timer.mode === 'long' ? S.settings.interval : 0);
+    for (let i = 0; i < S.settings.interval; i++) {
+      const s = document.createElement('span'); if (i < done) s.className = 'f'; dots.appendChild(s);
+    }
+    const t = S.tasks.find(x => x.id === S.activeTask);
+    $('current').textContent = t ? `در حال انجام: ${t.text}` : '';
+    renderTime(); renderTasks(); renderStats(); renderSettings();
+  }
+  let editing = null; // id of task being renamed
+  function renderTasks() {
+    $('drawer').classList.toggle('open', !!S.drawer);
+    const left = S.tasks.filter(t => !t.done).length;
+    $('taskCount').textContent = left ? fa(left) : '';
+    const ul = $('taskList'); ul.innerHTML = '';
+    if (!S.tasks.length) { ul.innerHTML = '<li class="empty muted">کاری اضافه نشده</li>'; return; }
+    S.tasks.forEach(t => {
+      const li = document.createElement('li');
+      li.className = 'task' + (t.done ? ' done' : '') + (t.id === S.activeTask ? ' active' : '');
+      if (editing === t.id) {
+        li.innerHTML = `<input type="text" class="t-edit" />`;
+        const inp = li.querySelector('input');
+        inp.value = t.text;
+        const commit = (ok) => {
+          if (editing !== t.id) return;
+          const v = inp.value.trim();
+          if (ok && v) t.text = v;
+          editing = null; save(); render();
+        };
+        inp.onkeydown = (e) => { if (e.key === 'Enter') commit(true); if (e.key === 'Escape') { e.stopPropagation(); commit(false); } };
+        inp.onblur = () => commit(true);
+        inp.onclick = (e) => e.stopPropagation();
+        ul.appendChild(li);
+        setTimeout(() => { inp.focus(); inp.select(); });
+        return;
+      }
+      li.dataset.id = t.id;
+      li.innerHTML = `<span class="grip" title="جابه‌جایی"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></span><span class="chk">${t.done ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span>
+        <span class="t"></span><span class="muted" style="font-size:14px">${t.pomos ? fa(t.pomos) + ' 🍅' : ''}</span>
+        <button class="icon del edit" title="ویرایش"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+        <button class="icon del rm" title="حذف"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+      li.querySelector('.t').textContent = t.text;
+      li.querySelector('.chk').onclick = (e) => { e.stopPropagation(); t.done = !t.done; if (t.done && S.activeTask === t.id) S.activeTask = null; save(); render(); };
+      const grip = li.querySelector('.grip');
+      grip.onclick = (e) => e.stopPropagation();
+      grip.onpointerdown = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        li.classList.add('dragging');
+        let moved = false;
+        const move = (ev) => {
+          const el = document.elementFromPoint(ev.clientX, ev.clientY);
+          const over = el && el.closest && el.closest('li.task[data-id]');
+          if (!over || over.dataset.id === t.id) return;
+          const from = S.tasks.findIndex(x => x.id === t.id), to = S.tasks.findIndex(x => x.id === over.dataset.id);
+          if (from < 0 || to < 0) return;
+          S.tasks.splice(to, 0, S.tasks.splice(from, 1)[0]);
+          moved = true;
+          const ul2 = $('taskList'), cur = ul2.querySelector(`li[data-id="${t.id}"]`);
+          if (cur) ul2.insertBefore(cur, to > from ? over.nextSibling : over);
+        };
+        const up = () => {
+          window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+          if (moved) save();
+          renderTasks();
+        };
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+      };
+      li.querySelector('.rm').onclick = (e) => { e.stopPropagation(); S.tasks = S.tasks.filter(x => x.id !== t.id); if (S.activeTask === t.id) S.activeTask = null; save(); render(); };
+      li.querySelector('.edit').onclick = (e) => { e.stopPropagation(); editing = t.id; renderTasks(); };
+      li.ondblclick = (e) => { e.preventDefault(); editing = t.id; renderTasks(); };
+      li.onclick = () => { if (t.done) return; S.activeTask = S.activeTask === t.id ? null : t.id; save(); render(); };
+      ul.appendChild(li);
+    });
+  }
+  function renderStats() {
+    const today = S.history[dayKey()] || { pomos: 0, minutes: 0 };
+    $('sToday').textContent = fa(today.pomos);
+    $('sMin').textContent = fa(today.minutes);
+    $('sTotal').textContent = fa(Object.values(S.history).reduce((a, h) => a + h.pomos, 0));
+    const days = [];
+    for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+    const vals = days.map(d => (S.history[dayKey(d)] || {}).pomos || 0);
+    const max = Math.max(1, ...vals);
+    $('chart').innerHTML = days.map((d, i) => `
+      <div class="col ${i === 6 ? 'today' : ''}">
+        <span class="muted">${vals[i] ? fa(vals[i]) : ''}</span>
+        <div class="b" style="height:${(vals[i] / max) * 70}%"></div>
+        <span class="muted">${d.toLocaleDateString('fa-IR', { weekday: 'narrow' })}</span>
+      </div>`).join('');
+    let streak = 0; const d = new Date();
+    if (!(S.history[dayKey(d)] || {}).pomos) d.setDate(d.getDate() - 1);
+    while ((S.history[dayKey(d)] || {}).pomos) { streak++; d.setDate(d.getDate() - 1); }
+    $('sStreak').textContent = fa(streak) + ' روز';
+  }
+  function renderSettings() {
+    document.querySelectorAll('[data-s]').forEach(i => { if (document.activeElement !== i) i.value = S.settings[i.dataset.s]; });
+    document.querySelectorAll('[data-sw]').forEach(b => b.classList.toggle('on', !!S.settings[b.dataset.sw]));
+    document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.th === S.settings.theme));
+    $('volume').value = S.settings.volume;
+    $('volVal').textContent = S.settings.volume ? fa(S.settings.volume) + '٪' : 'بی‌صدا';
+  }
+
+  // ---------- Events ----------
+  $('toggle').onclick = () => {
+    if (onActive()) return S.timer.running ? pause() : start();
+    // starting a different mode replaces the previous session
+    resetTimer(S.view); start();
+  };
+  $('reset').onclick = () => { resetTimer(S.timer.mode); save(); render(); };
+  $('skip').onclick = () => { const n = nextMode(S.timer.mode); resetTimer(n); S.view = n; save(); render(); };
+  $('resume').onclick = () => { S.view = S.timer.mode; save(); render(); };
+  document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
+    S.view = b.dataset.m;
+    // if nothing is in progress, the idle session simply follows the selected tab
+    if (!inProgress()) resetTimer(S.view);
+    save(); render();
+  });
+
+  $('addForm').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('taskInput').value.trim(); if (!v) return;
+    const t = { id: Date.now().toString(36), text: v, done: false, pomos: 0 };
+    S.tasks.push(t); if (!S.activeTask) S.activeTask = t.id;
+    $('taskInput').value = ''; save(); render();
+  };
+  $('clearDone').onclick = () => { S.tasks = S.tasks.filter(t => !t.done); save(); render(); };
+
+  // windows
+  const openModal = (n) => $('m-' + n).classList.add('open');
+  const closeModals = () => document.querySelectorAll('.modal').forEach(m => m.classList.remove('open'));
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openModal(b.dataset.open));
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModals);
+  document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+
+  // settings
+  document.querySelectorAll('[data-s]').forEach(i => i.onchange = () => {
+    const k = i.dataset.s, v = Math.max(+i.min, Math.min(+i.max, parseInt(i.value) || S.settings[k]));
+    S.settings[k] = v;
+    if (k === S.timer.mode && !inProgress()) S.timer.remaining = dur(k);
+    else if (k === S.timer.mode && !S.timer.running) S.timer.remaining = Math.min(S.timer.remaining, dur(k));
+    save(); render();
+  });
+  document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { S.settings[b.dataset.sw] = !S.settings[b.dataset.sw]; save(); render(); });
+  $('volume').oninput = () => { S.settings.volume = +$('volume').value; save(); renderSettings(); };
+  $('volume').onchange = () => alarm(true);
+  $('testSound').onclick = () => alarm(true);
+  document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.th; save(); render(); });
+  $('themeQuick').onclick = () => {
+    S.settings.theme = document.body.classList.contains('dark') ? 'light' : 'dark';
+    save(); render();
+  };
+  $('resetAll').onclick = () => {
+    if (!confirm('همه داده‌ها (کارها، آمار و تنظیمات) پاک شوند؟')) return;
+    Object.assign(S, JSON.parse(JSON.stringify(defaults))); save(); closeModals(); render();
+  };
+
+  // tasks drawer
+  $('handle').onclick = () => { S.drawer = !S.drawer; save(); renderTasks(); };
+
+  // ---------- Export / Import ----------
+  $('exportBtn').onclick = () => {
+    const payload = {
+      app: 'minimal-pomodoro', version: 1, exportedAt: new Date().toISOString(),
+      data: { history: S.history, tasks: S.tasks, settings: S.settings }
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `pomodoro-${dayKey()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      const p = JSON.parse(await file.text());
+      const d = p && p.app === 'minimal-pomodoro' ? p.data : null;
+      if (!d || typeof d.history !== 'object') throw new Error();
+      // history: keep the larger value per day so re-importing never double counts
+      for (const [k, h] of Object.entries(d.history || {})) {
+        const cur = S.history[k] || { pomos: 0, minutes: 0 };
+        S.history[k] = { pomos: Math.max(cur.pomos, h.pomos || 0), minutes: Math.max(cur.minutes, h.minutes || 0) };
+      }
+      // tasks: add the ones that don't exist yet
+      const ids = new Set(S.tasks.map(t => t.id));
+      (d.tasks || []).forEach(t => { if (t && t.id && t.text && !ids.has(t.id)) S.tasks.push(t); });
+      if (d.settings) S.settings = { ...S.settings, ...d.settings };
+      save(); render();
+      alert('داده‌ها با موفقیت وارد شدند ✓');
+    } catch {
+      alert('فایل معتبر نیست.');
+    }
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (S.drawer && !document.querySelector('.modal.open')) { S.drawer = false; save(); renderTasks(); } return closeModals(); }
+    if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) { e.preventDefault(); $('toggle').click(); }
+  });
+  window.addEventListener('beforeunload', save);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+  render();
+};
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  // ---------- Supabase config (public, safe to expose; data is protected by RLS) ----------
+  const SUPABASE_URL = 'https://tyyujvhoeoyirglluhfz.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_rZTytzzsRNfnKurnY5l81g_5QcuDYjn';
+  const TABLE = 'pomodoro_data';
+  // usernames are mapped to a synthetic e-mail because Supabase auth is e-mail based
+  const EMAIL_DOMAIN = 'pomodoro-app.com';
+
+  const $ = (id) => document.getElementById(id);
+  const msg = (t, ok = false) => { $('authMsg').textContent = t; $('authMsg').className = 'msg' + (ok ? ' ok' : ''); };
+
+  if (!window.supabase || SUPABASE_URL.startsWith('YOUR_')) {
+    msg('اتصال به سرور برقرار نشد.');
+    $('authGo').disabled = true; $('landing').classList.remove('pre'); $('auth').classList.remove('pre'); $('landing').classList.add('gone');
+    return;
+  }
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ----- tabs -----
+  let mode = 'login';
+  document.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => {
+    mode = b.dataset.auth;
+    document.querySelectorAll('[data-auth]').forEach(x => x.classList.toggle('on', x === b));
+    $('authTabs').classList.toggle('su', mode === 'signup');
+    $('authGo').textContent = mode === 'login' ? 'ورود' : 'ساخت حساب';
+    $('authPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    msg('');
+  });
+
+  const toEmail = (u) => `${u.trim().toLowerCase()}@${EMAIL_DOMAIN}`;
+  const errText = (e) => {
+    const m = (e && e.message || '').toLowerCase();
+    if (m.includes('invalid login')) return 'نام کاربری یا رمز عبور اشتباه است.';
+    if (m.includes('already registered') || m.includes('already exists')) return 'این نام کاربری قبلاً گرفته شده.';
+    if (m.includes('password')) return 'رمز عبور باید حداقل ۶ کاراکتر باشد.';
+    if (m.includes('rate limit')) return 'تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن.';
+    if (m.includes('fetch') || m.includes('network')) return 'اتصال اینترنت را بررسی کن.';
+    return 'خطا: ' + (e && e.message || 'نامشخص');
+  };
+
+  $('authForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const u = $('authUser').value, p = $('authPass').value;
+    $('authGo').disabled = true; msg('لطفاً صبر کن...', true);
+    try {
+      const fn = mode === 'login' ? sb.auth.signInWithPassword : sb.auth.signUp;
+      const { data, error } = await fn.call(sb.auth, { email: toEmail(u), password: p });
+      if (error) throw error;
+      if (!data.session) throw new Error('حساب ساخته شد ولی تأیید ایمیل در Supabase فعال است.');
+      await boot(data.session);
+    } catch (err) {
+      msg(errText(err));
+    } finally {
+      $('authGo').disabled = false;
+    }
+  };
+
+  // ----- cloud save (debounced) -----
+  let started = false;
+  async function boot(session) {
+    if (started) return;
+    const uid = session.user.id;
+    msg('در حال بارگذاری داده‌ها...', true);
+    const { data: row, error } = await sb.from(TABLE).select('data').eq('user_id', uid).maybeSingle();
+    if (error) { msg(errText(error)); return; }
+
+    let timer = null, pending = null;
+    const flush = async () => {
+      if (!pending) return;
+      const data = pending; pending = null;
+      const { error } = await sb.from(TABLE).upsert({ user_id: uid, data, updated_at: new Date().toISOString() });
+      if (error) console.warn('cloud save failed', error);
+    };
+    const save = (state) => {
+      pending = JSON.parse(JSON.stringify(state));
+      clearTimeout(timer); timer = setTimeout(flush, 400);
+    };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+    window.addEventListener('pagehide', flush);
+
+    started = true;
+    $('auth').classList.add('hidden'); $('landing').classList.add('gone');
+    document.body.classList.remove('locked');
+    window.startPomodoro({ uid, data: row ? row.data : null, save });
+
+    $('logoutBtn').onclick = async () => {
+      if (!confirm('از حساب خارج شوی؟')) return;
+      clearTimeout(timer); await flush();
+      try { localStorage.removeItem('minimal-pomodoro-v1:' + uid); } catch {}
+      await sb.auth.signOut();
+      location.reload();
+    };
+  }
+
+  // already logged in?
+  const open = (m) => {
+    const b = document.querySelector(`[data-auth="${m}"]`); if (b) b.click();
+    $('landing').classList.add('gone'); $('auth').classList.remove('pre');
+    setTimeout(() => $('authUser').focus(), 500);
+  };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { root: $('landing'), threshold: .15 }) : null;
+  document.querySelectorAll('#landing .feat').forEach((f, i) => { f.style.transitionDelay = (i * 90) + 'ms'; io ? io.observe(f) : f.classList.add('in'); });
+  sb.auth.getSession().then(({ data }) => {
+    if (data.session) boot(data.session); else $('landing').classList.remove('pre');
+  }).catch(() => $('landing').classList.remove('pre'));
+})();
+</script>
+</body>
+</html>
