@@ -232,18 +232,18 @@ window.startPomodoro = (cloud) => {
   // Registry drives the drawer UI so adding a sound is one line here.
   // New clips are verified CC0 / public-domain loops (see sounds/LICENSES.txt).
   const AMBIENT_SOUNDS = [
-    { key: 'rain',    fa: 'باران',             src: 'sounds/rain.wav' },
-    { key: 'rain2',   fa: 'باران پشت پنجره',   src: 'sounds/rain2.ogg' },
-    { key: 'ocean',   fa: 'اقیانوس',           src: 'sounds/ocean.wav' },
-    { key: 'thunder', fa: 'رعد و توفان',       src: 'sounds/thunder.ogg' },
-    { key: 'wind',    fa: 'باد میان درختان',   src: 'sounds/wind.ogg' },
-    { key: 'stream',  fa: 'جویبار',            src: 'sounds/stream.ogg' },
-    { key: 'forest',  fa: 'جنگل آرام',         src: 'sounds/forest.ogg' },
-    { key: 'fire',    fa: 'شومینه',            src: 'sounds/fire.ogg' },
-    { key: 'fan',     fa: 'پنکه',              src: 'sounds/fan.wav' },
-    { key: 'white',   fa: 'نویز سفید',         src: 'sounds/white.wav' },
-    { key: 'pink',    fa: 'نویز صورتی',        src: 'sounds/pink.wav' },
-    { key: 'brown',   fa: 'نویز قهوه‌ای',      src: 'sounds/brown.wav' },
+    { key: 'rain',    fa: 'باران',             src: 'sounds/rain.m4a' },
+    { key: 'rain2',   fa: 'باران پشت پنجره',   src: 'sounds/rain2.m4a' },
+    { key: 'ocean',   fa: 'اقیانوس',           src: 'sounds/ocean.m4a' },
+    { key: 'thunder', fa: 'رعد و توفان',       src: 'sounds/thunder.m4a' },
+    { key: 'wind',    fa: 'باد میان درختان',   src: 'sounds/wind.m4a' },
+    { key: 'stream',  fa: 'جویبار',            src: 'sounds/stream.m4a' },
+    { key: 'forest',  fa: 'جنگل آرام',         src: 'sounds/forest.m4a' },
+    { key: 'fire',    fa: 'شومینه',            src: 'sounds/fire.m4a' },
+    { key: 'fan',     fa: 'پنکه',              src: 'sounds/fan.m4a' },
+    { key: 'white',   fa: 'نویز سفید',         src: 'sounds/white.m4a' },
+    { key: 'pink',    fa: 'نویز صورتی',        src: 'sounds/pink.m4a' },
+    { key: 'brown',   fa: 'نویز قهوه‌ای',      src: 'sounds/brown.m4a' },
   ];
   const AMBIENT_ICONS = {
     rain: '<path d="M7 15a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.5 8 3.8 3.8 0 0 1 18 15"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/>',
@@ -258,6 +258,13 @@ window.startPomodoro = (cloud) => {
     white: '<path d="M3 12h1.5M6 9v6M9 6v12M12 10v4M15 4v16M18 8v8M21 11v2"/>',
     pink: '<path d="M3 12h2l2-5 3 12 3-16 3 12 2-3h3"/>',
     brown: '<path d="M3 14c3 0 3-4 6-4s3 4 6 4 3-4 6-4M3 18c3 0 3-2 6-2s3 2 6 2 3-2 6-2"/>',
+  };
+  // One-click mixes built from the sounds above (cafe preset omitted — no CC0 cafe clip).
+  const AMBIENT_PRESETS = {
+    rainnight: { fa: 'شب بارانی',     mix: { rain: 70, thunder: 42 } },
+    storm:     { fa: 'طوفان',         mix: { rain: 60, thunder: 62, wind: 46 } },
+    forest:    { fa: 'جنگل و جویبار', mix: { forest: 62, stream: 54 } },
+    focus:     { fa: 'تمرکز عمیق',    mix: { brown: 66, rain: 34 } },
   };
   const Ambient = (function () {
     const BREAK_DUCK = 0.22;      // master level during a break (gentle reduce, not full stop)
@@ -275,7 +282,31 @@ window.startPomodoro = (cloud) => {
     }
     function saveMix() { const m = {}; for (const k in st) m[k] = st[k].mix; localStorage.setItem('pomo-noise-mix', JSON.stringify(m)); }
     function getOn() { try { return JSON.parse(localStorage.getItem('pomo-noise-on') || '[]'); } catch { return []; } }
-    function saveOn() { localStorage.setItem('pomo-noise-on', JSON.stringify(Object.keys(st).filter(k => st[k].playing))); }
+    function getLast() { try { return JSON.parse(localStorage.getItem('pomo-noise-last') || '[]'); } catch { return []; } }
+    function saveOn() { const on = Object.keys(st).filter(k => st[k].playing); localStorage.setItem('pomo-noise-on', JSON.stringify(on)); if (on.length) localStorage.setItem('pomo-noise-last', JSON.stringify(on)); }
+
+    // sleep timer — auto fade-out after N minutes of activity
+    let sleepMin = (function () { const v = parseInt(localStorage.getItem('pomo-noise-sleep') || '0', 10); return isNaN(v) ? 0 : v; })(), sleepT = 0;
+    function clearSleep() { if (sleepT) { clearTimeout(sleepT); sleepT = 0; } }
+    function startSleep() { clearSleep(); if (sleepMin > 0) sleepT = setTimeout(() => { stopAll(); }, sleepMin * 60000); }
+    function setSleep(m) { sleepMin = Math.max(0, m | 0); localStorage.setItem('pomo-noise-sleep', String(sleepMin)); if (sleepMin > 0 && Object.keys(st).some(k => st[k].playing)) startSleep(); else clearSleep(); notify(); }
+
+    // Media Session — lock-screen / notification play-pause
+    function updateMS() {
+      if (!('mediaSession' in navigator)) return;
+      const anyOn = Object.keys(st).some(k => st[k].playing);
+      try {
+        navigator.mediaSession.playbackState = anyOn ? 'playing' : 'paused';
+        if (anyOn && !navigator.mediaSession.metadata) navigator.mediaSession.metadata = new MediaMetadata({ title: 'صداهای محیط', artist: 'پومودورو', album: 'تمرکز عمیق' });
+      } catch {}
+    }
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler('play', () => playSaved());
+        navigator.mediaSession.setActionHandler('pause', () => stopAll());
+        navigator.mediaSession.setActionHandler('stop', () => stopAll());
+      } catch {}
+    }
 
     function eff(s) { return Math.max(0, Math.min(1, (s.mix / 100) * (getMasterVol() / 100) * 0.9 * duck)); }
     function ensure(key) {
@@ -304,7 +335,8 @@ window.startPomodoro = (cloud) => {
       const pr = s.el.play();
       if (pr && pr.catch) pr.catch(() => { s.playing = false; notify(); });
       ramp(s, eff(s), FADE_IN);
-      saveOn(); notify();
+      if (sleepMin > 0) startSleep();
+      saveOn(); notify(); updateMS();
     }
     function stop(key) {
       const s = st[key]; if (!s || !s.playing) return;
@@ -312,7 +344,7 @@ window.startPomodoro = (cloud) => {
       const el = s.el;
       ramp(s, 0.0001, FADE_OUT);
       setTimeout(() => { if (!st[key].playing) { try { el.pause(); } catch {} } }, (FADE_OUT + 0.1) * 1000);
-      saveOn(); notify();
+      saveOn(); notify(); updateMS();
     }
     function toggle(key) { if (st[key].playing) stop(key); else play(key); }
     function setMix(key, v) {
@@ -325,12 +357,20 @@ window.startPomodoro = (cloud) => {
       for (const k in st) { const s = st[k]; if (s.playing) ramp(s, eff(s), 0.06); }
     }
     function applyDuck() { for (const k in st) { const s = st[k]; if (s.playing) ramp(s, eff(s), 1.0); } }
-    function stopAll() { Object.keys(st).forEach(k => { if (st[k].playing) stop(k); }); }
+    function stopAll() { Object.keys(st).forEach(k => { if (st[k].playing) stop(k); }); clearSleep(); }
+    function playSet(keys) { (keys || []).forEach(k => { if (st[k] && !st[k].playing) play(k); }); }
+    function playSaved() { const on = getOn(); playSet(on.length ? on : getLast()); }
+    function applyPreset(name) {
+      const p = AMBIENT_PRESETS[name]; if (!p) return false;
+      stopAll();
+      Object.keys(p.mix).forEach(k => { if (st[k]) st[k].mix = p.mix[k]; });
+      saveMix();
+      Object.keys(p.mix).forEach(k => play(k));
+      return true;
+    }
     function resumeSaved() {
       if (!S.settings.autoAmbient) return;
-      const on = getOn();
-      if (!on.length) return;
-      on.forEach(k => { if (st[k] && !st[k].playing) play(k); });
+      playSaved();
     }
     // called by the timer whenever the phase or run-state changes
     function setPhase(mode, running) {
@@ -341,7 +381,7 @@ window.startPomodoro = (cloud) => {
       if (!isBreak && running) resumeSaved();
     }
     let cb = null; function onNotify(fn) { cb = fn; } function notify() { cb && cb(); }
-    return { play, stop, toggle, setMix, setMaster, stopAll, setPhase, resumeSaved, onNotify, isPlaying: k => !!(st[k] && st[k].playing), isLoading: k => !!(st[k] && st[k].loading), getMix: k => st[k].mix, master: getMasterVol };
+    return { play, stop, toggle, setMix, setMaster, stopAll, setPhase, resumeSaved, playSaved, applyPreset, setSleep, getSleep: () => sleepMin, presets: AMBIENT_PRESETS, onNotify, isPlaying: k => !!(st[k] && st[k].playing), isLoading: k => !!(st[k] && st[k].loading), getMix: k => st[k].mix, master: getMasterVol };
   })();
 
   // ---------- Timer logic ----------
@@ -1477,10 +1517,27 @@ window.startPomodoro = (cloud) => {
       setP();
       r.oninput = () => { Ambient.setMix(r.dataset.mix, +r.value); const lab = r.parentElement.querySelector('.nmix-v'); if (lab) lab.textContent = fa(+r.value) + '٪'; setP(); };
     });
+    // presets + one-tap replay of the last mix
+    const preEl = $('nPresets');
+    if (preEl) {
+      preEl.innerHTML = Object.keys(Ambient.presets).map(k => `<button class="npchip" type="button" data-pre="${k}">${Ambient.presets[k].fa}</button>`).join('')
+        + `<button class="npchip replay" type="button" data-pre="__replay" title="پخش آخرین ترکیب"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>آخرین ترکیب</button>`;
+      preEl.querySelectorAll('.npchip').forEach(b => b.onclick = () => { audio(); if (b.dataset.pre === '__replay') Ambient.playSaved(); else Ambient.applyPreset(b.dataset.pre); });
+    }
+    // sleep timer
+    const sleepEl = $('nSleep');
+    if (sleepEl) {
+      const opts = [[0, 'خاموش'], [15, '۱۵'], [30, '۳۰'], [60, '۶۰']];
+      sleepEl.innerHTML = `<span class="nsl-lb">تایمر خواب</span><div class="nsl-seg">` + opts.map(o => `<button type="button" data-sleep="${o[0]}">${o[1]}</button>`).join('') + `</div>`;
+      const sync = () => sleepEl.querySelectorAll('[data-sleep]').forEach(b => b.classList.toggle('on', +b.dataset.sleep === Ambient.getSleep()));
+      sleepEl.querySelectorAll('[data-sleep]').forEach(b => b.onclick = () => { Ambient.setSleep(+b.dataset.sleep); sync(); });
+      Ambient._syncSleep = sync; sync();
+    }
     const paint = () => listEl.querySelectorAll('.nsrow').forEach(row => {
       const k = row.dataset.snd, btn = row.querySelector('.nsound');
       btn.classList.toggle('playing', Ambient.isPlaying(k));
       btn.classList.toggle('loading', Ambient.isLoading(k));
+      if (Ambient._syncSleep) Ambient._syncSleep();
     });
     Ambient.onNotify(paint);
     const mv = $('noiseVol');

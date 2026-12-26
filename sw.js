@@ -1,11 +1,18 @@
 // Minimal service worker: enables installability + iOS web-app notifications,
 // keeps the app working offline. Network-first for our own files so updates show fast.
-const CACHE = 'pomo-shell-v4';
+const CACHE = 'pomo-shell-v5';
 const SHELL = ['./index.html', './styles.css', './app.js', './auth.js', './fx.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+// Ambient loops are cached individually (a failure on one must not abort the others)
+// so the whole sound set is available offline after the very first visit.
+const SOUNDS = ['rain', 'rain2', 'ocean', 'thunder', 'wind', 'stream', 'forest', 'fire', 'fan', 'white', 'pink', 'brown'].map(k => './sounds/' + k + '.m4a');
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {}))
+      .then(() => caches.open(CACHE))
+      .then((c) => Promise.all(SOUNDS.map((u) => c.add(u).catch(() => {}))))
+  );
 });
 
 self.addEventListener('activate', (e) => {

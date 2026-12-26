@@ -23,9 +23,13 @@ Wikimedia Commons page (see that repo's LICENSES.md):
   fire.ogg     <- fire-1.ogg                CC0 1.0         OpenGameArt
                source: https://opengameart.org/content/fire-crackling
 
-Original synthetic loops (unmodified, procedurally generated — no copyright):
-  rain.wav, ocean.wav, fan.wav, white.wav, pink.wav, brown.wav
-  (5 s, 22050 Hz, mono 16-bit)
+Original synthetic loops (procedurally generated — no copyright):
+  rain, ocean, fan, white, pink, brown  (were 5 s, 22050 Hz, mono 16-bit WAV)
+
+NOTE — format: all clips were transcoded to AAC (.m4a) so they also play on
+iOS / Safari (which cannot decode .ogg). Source licensing is unchanged.
+  thunder/wind/stream/forest/rain2 : CC0 / Public domain (see above)
+  fire : CC0 (OpenGameArt)
 
 Not included (searched, but no reliable CC0 + iOS-friendly loop was found):
   cafe / coffee-shop ambience, keyboard typing. These are left out rather than

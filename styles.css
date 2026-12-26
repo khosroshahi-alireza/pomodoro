@@ -909,6 +909,17 @@
   .nstop { flex: none; width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--muted); cursor: pointer; display: grid; place-items: center; transition: .2s; }
   .nstop:hover { color: var(--work); border-color: color-mix(in srgb, var(--work) 40%, var(--line)); transform: scale(1.06); }
   .nstop:active { transform: scale(.94); }
+  .npresets { display: flex; flex-wrap: wrap; gap: 7px; }
+  .npchip { display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: transform .18s, background .24s, border-color .24s, color .24s; }
+  .npchip:hover { border-color: color-mix(in srgb, var(--work) 42%, var(--line)); background: color-mix(in srgb, var(--work) 10%, transparent); }
+  .npchip:active { transform: scale(.94); }
+  .npchip.replay { color: var(--work); border-color: color-mix(in srgb, var(--work) 30%, var(--line)); }
+  .nsleep { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 2px; }
+  .nsl-lb { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .nsl-seg { display: inline-flex; background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+  .nsl-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer; transition: .2s; }
+  .nsl-seg button:hover { color: var(--text); }
+  .nsl-seg button.on { background: var(--work); color: #fff; box-shadow: 0 3px 10px -4px color-mix(in srgb, var(--work) 70%, transparent); }
   .nfoot { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
   .nvol-ic { color: var(--muted); display: flex; }
   .nfoot input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 6px; border-radius: 999px; outline: none; cursor: pointer; background: linear-gradient(to left, var(--work) 0, var(--work) calc(var(--p, 70) * 1%), color-mix(in srgb, var(--text) 12%, transparent) calc(var(--p, 70) * 1%), color-mix(in srgb, var(--text) 12%, transparent) 100%); }
