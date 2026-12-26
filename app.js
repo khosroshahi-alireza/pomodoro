@@ -85,7 +85,7 @@ window.startPomodoro = (cloud) => {
   // a theme picked on the landing page carries into the app and is saved to the user's data
   try { const pre = localStorage.getItem('pomo-theme-pref'); if (pre) S.settings.theme = pre; } catch {}
   const initialThemePending = !!(S.settings.theme && S.settings.theme !== 'system');
-  let statRange = 30, statsDirty = true, lastSyncAt = 0, statTab = 'over', setTab = 'time';
+  let statRange = 30, statsDirty = true, lastSyncAt = 0, statTab = 'over', setTab = 'time', simpleFx = false;
   const save = () => { statsDirty = true; store.set(S); };
 
   // ---------- Helpers ----------
@@ -259,13 +259,8 @@ window.startPomodoro = (cloud) => {
     pink: '<path d="M3 12h2l2-5 3 12 3-16 3 12 2-3h3"/>',
     brown: '<path d="M3 14c3 0 3-4 6-4s3 4 6 4 3-4 6-4M3 18c3 0 3-2 6-2s3 2 6 2 3-2 6-2"/>',
   };
-  // One-click mixes built from the sounds above (cafe preset omitted — no CC0 cafe clip).
-  const AMBIENT_PRESETS = {
-    rainnight: { fa: 'شب بارانی',     mix: { rain: 70, thunder: 42 } },
-    storm:     { fa: 'طوفان',         mix: { rain: 60, thunder: 62, wind: 46 } },
-    forest:    { fa: 'جنگل و جویبار', mix: { forest: 62, stream: 54 } },
-    focus:     { fa: 'تمرکز عمیق',    mix: { brown: 66, rain: 34 } },
-  };
+  // wrap a stored path in a real <svg> so it actually renders
+  const ambIcon = (key) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (AMBIENT_ICONS[key] || '') + '</svg>';
   const Ambient = (function () {
     const BREAK_DUCK = 0.22;      // master level during a break (gentle reduce, not full stop)
     const FADE_IN = 0.6, FADE_OUT = 0.8;
@@ -360,14 +355,6 @@ window.startPomodoro = (cloud) => {
     function stopAll() { Object.keys(st).forEach(k => { if (st[k].playing) stop(k); }); clearSleep(); }
     function playSet(keys) { (keys || []).forEach(k => { if (st[k] && !st[k].playing) play(k); }); }
     function playSaved() { const on = getOn(); playSet(on.length ? on : getLast()); }
-    function applyPreset(name) {
-      const p = AMBIENT_PRESETS[name]; if (!p) return false;
-      stopAll();
-      Object.keys(p.mix).forEach(k => { if (st[k]) st[k].mix = p.mix[k]; });
-      saveMix();
-      Object.keys(p.mix).forEach(k => play(k));
-      return true;
-    }
     function resumeSaved() {
       if (!S.settings.autoAmbient) return;
       playSaved();
@@ -381,7 +368,7 @@ window.startPomodoro = (cloud) => {
       if (!isBreak && running) resumeSaved();
     }
     let cb = null; function onNotify(fn) { cb = fn; } function notify() { cb && cb(); }
-    return { play, stop, toggle, setMix, setMaster, stopAll, setPhase, resumeSaved, playSaved, applyPreset, setSleep, getSleep: () => sleepMin, presets: AMBIENT_PRESETS, onNotify, isPlaying: k => !!(st[k] && st[k].playing), isLoading: k => !!(st[k] && st[k].loading), getMix: k => st[k].mix, master: getMasterVol };
+    return { play, stop, toggle, setMix, setMaster, stopAll, setPhase, resumeSaved, playSaved, setSleep, getSleep: () => sleepMin, onNotify, isPlaying: k => !!(st[k] && st[k].playing), isLoading: k => !!(st[k] && st[k].loading), getMix: k => st[k].mix, master: getMasterVol };
   })();
 
   // ---------- Timer logic ----------
@@ -982,19 +969,52 @@ window.startPomodoro = (cloud) => {
   }
 
   function buildSimple() {
+    const fx = simpleFx; simpleFx = false;
     const th = (S.history || {})[dayKey()] || {};
-    $('sToday').textContent = fa(th.pomos || 0);
-    $('sMin').textContent = fa(th.minutes || 0);
-    $('sTotal').textContent = fa(Object.keys(S.history || {}).reduce((a, k) => a + ((S.history[k] || {}).pomos || 0), 0));
+    const todayP = th.pomos || 0, todayM = th.minutes || 0;
+    const st = streaks();
+    // animated number when opening, direct otherwise
+    const put = (el, to, suf) => { if (!el) return; if (fx) countUp(el, to, suf || ''); else el.textContent = fa(to) + (suf || ''); };
+    put($('sToday'), todayP, '');
+    put($('sMin'), todayM, '');
+    put($('sStreak'), st.cur, ' روز');
+    // goal ring (third card)
+    const goal = S.settings.dailyGoal || 0, arc = $('sGoalArc'), C = 2 * Math.PI * 20;
+    const pct = goal > 0 ? Math.min(1, todayP / goal) : 0;
+    arc.style.strokeDasharray = C.toFixed(2);
+    arc.style.strokeDashoffset = (C * (1 - pct)).toFixed(2);
+    $('sGoalPct').textContent = goal > 0 ? fa(Math.round(pct * 100)) + '٪' : '—';
+    $('sGoalSub').textContent = goal > 0 ? (todayP >= goal ? 'هدف کامل شد' : `${fa(todayP)}/${fa(goal)} هدف`) : 'هدف خاموش';
+    // 7-day chart: clickable columns, grow-in on open
     const rows = dayRows(7);
     const max = Math.max(1, ...rows.map(x => x.pomos));
     $('chart7').innerHTML = rows.map((x) => {
-      const tip = `${longDate(x.d)} · ${fa(x.pomos)} پومودورو · ${fa(x.min)} دقیقه`;
-      const h = x.pomos ? Math.max(8, (x.pomos / max) * 74) : 3;
-      return `<div class="col${x.today ? ' today' : ''}" data-tip="${tip}"><span class="v">${x.pomos ? fa(x.pomos) : ''}</span><div class="b" style="height:${h}%"></div><span class="d">${x.d.toLocaleDateString('fa-IR', { weekday: 'narrow' })}</span></div>`;
+      const tip = `${longDate(x.d)} · ${fa(x.pomos)} پومودورو · ${fa(x.min)} دقیقه · بزن تا در تقویم باز شود`;
+      const h = x.pomos ? Math.max(10, (x.pomos / max) * 64) : 3;
+      return `<div class="col${x.today ? ' today' : ''}" data-tip="${tip}" data-k="${dayKey(x.d)}"><span class="v">${x.pomos ? fa(x.pomos) : ''}</span><div class="b" style="height:${h}%"></div><span class="d">${x.d.toLocaleDateString('fa-IR', { weekday: 'narrow' })}</span></div>`;
     }).join('');
-    const st = streaks();
-    $('sStreak').textContent = fa(st.cur) + ' روز';
+    $('chart7').classList.toggle('reveal', !!fx);
+  }
+
+  // count-up a number in Persian digits with easing
+  function countUp(el, to, suf) {
+    suf = suf || '';
+    if (!to || to <= 0) { el.textContent = fa(0) + suf; return; }
+    const dur = 650, t0 = performance.now();
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = fa(Math.round(to * e)) + suf;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  // jump to a specific day in the calendar and open it
+  function openCalAt(k) {
+    if (!k) return;
+    const [y, m, d] = k.split('-').map(Number);
+    calSel = k; calAnchor = jFirst(noon(new Date(y, m - 1, d, 12)));
+    closeModals(); $('m-cal').classList.add('open'); renderCal();
   }
 
   function buildAdv() {
@@ -1047,7 +1067,8 @@ window.startPomodoro = (cloud) => {
       { v: fa(Math.round((pomos / n) * 10) / 10).replace('.', '٫'), l: 'میانگین روزانه', c: 'var(--long)', s: fa(activeDays) + ' روز فعال' },
       { v: best && best.pomos ? fa(best.pomos) : '—', l: 'بهترین روز', c: 'var(--work)', s: best && best.pomos ? best.d.toLocaleDateString('fa-IR', { day: 'numeric', month: 'long' }) : '' },
       { v: fa(st.cur), l: 'روز پیاپی', c: 'var(--short)', s: 'رکورد: ' + fa(st.best) + ' روز' },
-      { v: fa(doneTasks), l: 'کار انجام‌شده', c: 'var(--long)', s: fa((S.tasks || []).filter(t => !t.done).length) + ' کار باقی‌مانده' }
+      { v: fa(doneTasks), l: 'کار انجام‌شده', c: 'var(--long)', s: fa((S.tasks || []).filter(t => !t.done).length) + ' کار باقی‌مانده' },
+      { v: fa(totalPomos), l: 'کل پومودوروها', c: 'var(--work)', s: 'همهٔ زمان‌ها' }
     ];
     $('statKpis').innerHTML = kpi.map(k =>
       `<div class="kpi" style="--c:${k.c}"><b>${k.v}</b><small>${k.l}</small>${k.s ? `<span class="sub">${k.s}</span>` : ''}</div>`).join('');
@@ -1326,7 +1347,7 @@ window.startPomodoro = (cloud) => {
   // windows
   const openModal = (n) => {
     $('m-' + n).classList.add('open');
-    if (n === 'stats') { S.settings.statsMode = 'simple'; document.querySelectorAll('#statMode button').forEach(b => b.classList.toggle('on', b.dataset.sm === 'simple')); moveInd($('statMode')); statsDirty = true; renderStats(); }
+    if (n === 'stats') { S.settings.statsMode = 'simple'; document.querySelectorAll('#statMode button').forEach(b => b.classList.toggle('on', b.dataset.sm === 'simple')); moveInd($('statMode')); statsDirty = true; simpleFx = true; renderStats(); }
     if (n === 'cal') { calAnchor = jFirst(noon(new Date(now()))); calSel = dayKey(); renderCal(); }
     if (n === 'settings') { moveInd($('setTab')); moveInd($('themeSeg')); }
   };
@@ -1334,6 +1355,7 @@ window.startPomodoro = (cloud) => {
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openModal(b.dataset.open));
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModals);
   document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+  const ch7 = $('chart7'); if (ch7) ch7.addEventListener('click', e => { const c = e.target.closest('.col[data-k]'); if (c) openCalAt(c.dataset.k); });
 
   // tab strips (they replace scrolling inside the sheets)
   const bindTabs = (segId, set) => document.querySelectorAll(`#${segId} button`).forEach(b => b.onclick = () => {
@@ -1500,56 +1522,143 @@ window.startPomodoro = (cloud) => {
   // ---------- Ambient sound drawer ----------
   const closeNoise = () => $('ndrawer')?.classList.remove('open'); // sound keeps playing — it's ambient
   if ($('nhandle')) {
-    const listEl = $('nlist');
-    // build rows from the registry (one line per sound — add/edit in AMBIENT_SOUNDS)
-    listEl.innerHTML = AMBIENT_SOUNDS.map(s => `
-      <div class="nsrow" data-snd="${s.key}">
-        <button class="nsound" type="button" data-snd="${s.key}">
-          <span class="nsi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${AMBIENT_ICONS[s.key] || ''}</svg></span>
-          <span class="nsn">${s.fa}</span>
-          <span class="nsp"><svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="eq"><i></i><i></i><i></i></span></span>
-        </button>
-        <div class="nmix"><input type="range" class="nslider" min="0" max="100" step="1" data-mix="${s.key}" value="${Ambient.getMix(s.key)}" aria-label="بلندی ${s.fa}"><span class="nmix-v">${fa(Ambient.getMix(s.key))}٪</span></div>
-      </div>`).join('');
-    listEl.querySelectorAll('.nsound').forEach(b => b.onclick = () => { audio(); Ambient.toggle(b.dataset.snd); });
-    listEl.querySelectorAll('.nslider').forEach(r => {
-      const setP = () => r.style.setProperty('--p', r.value);
-      setP();
-      r.oninput = () => { Ambient.setMix(r.dataset.mix, +r.value); const lab = r.parentElement.querySelector('.nmix-v'); if (lab) lab.textContent = fa(+r.value) + '٪'; setP(); };
-    });
-    // presets + one-tap replay of the last mix
-    const preEl = $('nPresets');
-    if (preEl) {
-      preEl.innerHTML = Object.keys(Ambient.presets).map(k => `<button class="npchip" type="button" data-pre="${k}">${Ambient.presets[k].fa}</button>`).join('')
-        + `<button class="npchip replay" type="button" data-pre="__replay" title="پخش آخرین ترکیب"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>آخرین ترکیب</button>`;
-      preEl.querySelectorAll('.npchip').forEach(b => b.onclick = () => { audio(); if (b.dataset.pre === '__replay') Ambient.playSaved(); else Ambient.applyPreset(b.dataset.pre); });
+    const listEl = $('nlist'), pickEl = $('npick'), mixEl = $('nmixwrap'), pickGrid = $('npickGrid');
+    const KC = 2 * Math.PI * 40; // knob arc circumference
+
+    // ----- favorites (which sounds are shown as tiles) -----
+    const MAX_FAVS = 6;
+    const getFavs = () => { try { const v = localStorage.getItem('pomo-noise-favs'); return v == null ? null : JSON.parse(v); } catch { return null; } };
+    const setFavs = (a) => localStorage.setItem('pomo-noise-favs', JSON.stringify(Array.isArray(a) ? a.slice(0, MAX_FAVS) : a));
+    let editing = false;
+
+    function drawKnob(knob, v) {
+      knob.dataset.v = v;
+      const arc = knob.querySelector('.karc'); arc.style.strokeDasharray = KC; arc.style.strokeDashoffset = KC * (1 - v / 100);
+      knob.querySelector('.kval').textContent = fa(Math.round(v));
     }
-    // sleep timer
+    function knobDrag(tile) {
+      const knob = tile.querySelector('.knob'), key = tile.dataset.snd;
+      const setFrom = (clientY) => {
+        const r = knob.getBoundingClientRect();
+        const v = Math.max(0, Math.min(100, (r.bottom - clientY) / r.height * 100));
+        drawKnob(knob, v); Ambient.setMix(key, Math.round(v));
+        if (v > 0 && !Ambient.isPlaying(key)) Ambient.play(key);
+        else if (v <= 0 && Ambient.isPlaying(key)) Ambient.stop(key);
+        tile.classList.toggle('on', Ambient.isPlaying(key) && v > 0);
+      };
+      const mv = (e) => setFrom(e.clientY);
+      const up = () => { document.removeEventListener('pointermove', mv); };
+      knob.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); setFrom(e.clientY); document.addEventListener('pointermove', mv); });
+      document.addEventListener('pointerup', up);
+    }
+    function buildTile(s) {
+      const v = Ambient.getMix(s.key);
+      const t = document.createElement('div'); t.className = 'ktile'; t.dataset.snd = s.key;
+      t.innerHTML = `<span class="krem" title="حذف">×</span>
+        <button class="kicon" type="button" aria-label="پخش/قطع">${ambIcon(s.key)}</button>
+        <div class="knob" role="slider" aria-label="بلندی ${s.fa}" tabindex="0"><svg viewBox="0 0 100 100"><circle class="ktrack" cx="50" cy="50" r="40"/><circle class="karc" cx="50" cy="50" r="40"/></svg><span class="kval"></span></div>
+        <div class="kname">${s.fa}</div>`;
+      const knob = t.querySelector('.knob'); drawKnob(knob, v);
+      t.querySelector('.kicon').onclick = () => {
+        audio();
+        if (Ambient.isPlaying(s.key)) { Ambient.stop(s.key); }
+        else { if (Ambient.getMix(s.key) <= 0) { Ambient.setMix(s.key, 60); drawKnob(knob, 60); } Ambient.play(s.key); }
+      };
+      knob.addEventListener('keydown', (e) => { let d = e.key === 'ArrowUp' ? 5 : e.key === 'ArrowDown' ? -5 : 0; if (d) { e.preventDefault(); const nv = Math.max(0, Math.min(100, (+knob.dataset.v || 0) + d)); drawKnob(knob, nv); Ambient.setMix(s.key, nv); if (nv > 0) Ambient.play(s.key); } });
+      knobDrag(t);
+      t.querySelector('.krem').onclick = (e) => { e.stopPropagation(); Ambient.stop(s.key); const f = (getFavs() || []).filter(k => k !== s.key); setFavs(f); renderMixer(); };
+      return t;
+    }
+    function renderMixer() {
+      const favs = getFavs() || [];
+      listEl.innerHTML = '';
+      favs.forEach(k => { const s = AMBIENT_SOUNDS.find(x => x.key === k); if (s) listEl.appendChild(buildTile(s)); });
+      if (editing) {
+        const add = document.createElement('button'); add.className = 'ktile kadd'; add.type = 'button'; add.textContent = '＋'; add.title = 'افزودن صدا';
+        add.onclick = () => openPicker('add'); listEl.appendChild(add);
+      }
+      mixEl.classList.toggle('editing', editing);
+      paint();
+    }
+
+    // ----- picker (first run + add) -----
+    let pickSel = new Set();
+    function refreshPicker() {
+      const full = pickSel.size >= MAX_FAVS;
+      pickGrid.querySelectorAll('.pchip').forEach(b => { const sel = pickSel.has(b.dataset.p); b.classList.toggle('sel', sel); b.classList.toggle('dis', !sel && full); });
+      $('npickHint').textContent = `چند صدا انتخاب کن (حداکثر ${fa(MAX_FAVS)} تا) — ${fa(pickSel.size)} انتخاب شده`;
+      $('npickDone').disabled = pickSel.size === 0;
+    }
+    function renderPicker() {
+      pickGrid.innerHTML = '';
+      AMBIENT_SOUNDS.forEach(s => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'pchip'; b.dataset.p = s.key;
+        b.innerHTML = `<span class="pico">${ambIcon(s.key)}</span><span class="pnm">${s.fa}</span>`;
+        b.onclick = () => { if (pickSel.has(s.key)) pickSel.delete(s.key); else if (pickSel.size < MAX_FAVS) pickSel.add(s.key); else return; refreshPicker(); };
+        pickGrid.appendChild(b);
+      });
+      refreshPicker();
+    }
+    function openPicker(mode) {
+      pickSel = new Set((getFavs() || []).slice(0, MAX_FAVS));
+      $('nFloat').hidden = true;
+      pickEl.hidden = false; mixEl.hidden = true; renderPicker();
+    }
+    function showMix() { pickEl.hidden = true; mixEl.hidden = false; $('nFloat').hidden = false; renderMixer(); }
+
+    // ----- sleep + revert-to-last-mix -----
     const sleepEl = $('nSleep');
     if (sleepEl) {
       const opts = [[0, 'خاموش'], [15, '۱۵'], [30, '۳۰'], [60, '۶۰']];
-      sleepEl.innerHTML = `<span class="nsl-lb">تایمر خواب</span><div class="nsl-seg">` + opts.map(o => `<button type="button" data-sleep="${o[0]}">${o[1]}</button>`).join('') + `</div>`;
+      sleepEl.innerHTML = `<span class="nsl-lb">تایمر خواب</span><div class="nsl-seg">` + opts.map(o => `<button type="button" data-sleep="${o[0]}">${o[1]}</button>`).join('') + `</div>`
+        + `<button class="nrevert" id="noiseRevert" type="button" title="بازگشت به آخرین ترکیب"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>`;
       const sync = () => sleepEl.querySelectorAll('[data-sleep]').forEach(b => b.classList.toggle('on', +b.dataset.sleep === Ambient.getSleep()));
       sleepEl.querySelectorAll('[data-sleep]').forEach(b => b.onclick = () => { Ambient.setSleep(+b.dataset.sleep); sync(); });
+      $('noiseRevert').onclick = () => { audio(); Ambient.playSaved(); paint(); };
       Ambient._syncSleep = sync; sync();
     }
-    const paint = () => listEl.querySelectorAll('.nsrow').forEach(row => {
-      const k = row.dataset.snd, btn = row.querySelector('.nsound');
-      btn.classList.toggle('playing', Ambient.isPlaying(k));
-      btn.classList.toggle('loading', Ambient.isLoading(k));
-      if (Ambient._syncSleep) Ambient._syncSleep();
-    });
-    Ambient.onNotify(paint);
+    // ----- master + stop -----
     const mv = $('noiseVol');
     if (mv) {
       const v0 = Ambient.master(); mv.value = v0; mv.style.setProperty('--p', v0);
       if ($('noiseVolVal')) $('noiseVolVal').textContent = fa(v0) + '٪';
       mv.oninput = () => { Ambient.setMaster(+mv.value); mv.style.setProperty('--p', mv.value); if ($('noiseVolVal')) $('noiseVolVal').textContent = fa(+mv.value) + '٪'; };
     }
-    if ($('noiseStop')) $('noiseStop').onclick = () => Ambient.stopAll();
-    $('nhandle').onclick = () => { const d = $('ndrawer'); const willOpen = !d.classList.contains('open'); d.classList.toggle('open'); if (willOpen) { audio(); paint(); } };
+    if ($('noiseStop')) $('noiseStop').onclick = () => { Ambient.stopAll(); paint(); };
+
+    // ----- paint (sync knob arcs + playing state) -----
+    const paint = () => {
+      listEl.querySelectorAll('.ktile[data-snd]').forEach(t => {
+        const k = t.dataset.snd, knob = t.querySelector('.knob'); if (!knob) return;
+        drawKnob(knob, Ambient.getMix(k));
+        t.classList.toggle('on', Ambient.isPlaying(k) && Ambient.getMix(k) > 0);
+        if (Ambient._syncSleep) Ambient._syncSleep();
+      });
+    };
+    Ambient.onNotify(paint);
+
+    // ----- edit + done buttons -----
+    const EDIT_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M13.5 6.5l3 3"/></svg>';
+    const DONE_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"/></svg>';
+    const setEditUI = () => { const b = $('noiseEdit'); b.innerHTML = editing ? DONE_ICON : EDIT_ICON; b.title = editing ? 'انجام' : 'ویرایش'; b.classList.toggle('on', editing); $('nsub').textContent = editing ? 'برای کم/زیاد کردن، × یا ＋ را بزن' : 'برای تمرکز عمیق‌تر'; };
+    $('noiseEdit').onclick = () => {
+      if (!pickEl.hidden) return; // already in picker
+      editing = !editing; setEditUI(); renderMixer();
+    };
+    $('npickDone').onclick = () => { setFavs(Array.from(pickSel)); editing = false; setEditUI(); showMix(); };
+
+    // ----- open/close -----
+    $('nhandle').onclick = () => {
+      const d = $('ndrawer'); const willOpen = !d.classList.contains('open'); d.classList.toggle('open');
+      if (willOpen) {
+        audio();
+        const favs = getFavs();
+        if (favs === null) openPicker('first');
+        else if (favs.length === 0) openPicker('add');
+        else showMix();
+      }
+    };
     $('noiseClose').onclick = closeNoise;
-    paint();
   }
 
   // ---------- Export / Import ----------

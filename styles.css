@@ -286,6 +286,30 @@
   .sline b { font-size: 16px; }
   .sline .fl { color: var(--work); display: inline-flex; align-items: center; gap: 7px; }
   .shint { font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.8; flex-shrink: 0; }
+  /* simple view: goal ring as the third stat card */
+  .stats-old .goalc { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    background: color-mix(in srgb, var(--work) 13%, transparent) !important; }
+  .sring { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; }
+  .sring svg { position: absolute; inset: 0; width: 46px; height: 46px; transform: rotate(-90deg); }
+  .sring .sbg { fill: none; stroke: color-mix(in srgb, var(--text) 12%, transparent); stroke-width: 5; }
+  .sring .sfg { fill: none; stroke: var(--work); stroke-width: 5; stroke-linecap: round;
+    stroke-dasharray: 125.66; stroke-dashoffset: 125.66; transition: stroke-dashoffset .75s cubic-bezier(.2,.8,.2,1); }
+  .sring b { position: relative; font-size: 11.5px; font-weight: 800; color: var(--work); font-variant-numeric: tabular-nums; }
+  #m-stats .sheet.narrow .stats-old .sring b { font-size: 11.5px; }
+  .goalc small { font-size: 12px; }
+  #chart7 .col { cursor: pointer; }
+  #chart7 .col:hover .v { color: var(--work); }
+  #m-stats .sheet.narrow #v-simple { gap: 10px; }
+  #chart7 { height: 130px; min-height: 0; flex: 0 0 auto; }
+  #chart7 .b { transform-origin: bottom; }
+  #chart7.reveal .b { animation: barGrow .6s cubic-bezier(.2,.8,.2,1) both; }
+  #chart7.reveal .col:nth-child(2) .b { animation-delay: .05s; }
+  #chart7.reveal .col:nth-child(3) .b { animation-delay: .10s; }
+  #chart7.reveal .col:nth-child(4) .b { animation-delay: .15s; }
+  #chart7.reveal .col:nth-child(5) .b { animation-delay: .20s; }
+  #chart7.reveal .col:nth-child(6) .b { animation-delay: .25s; }
+  #chart7.reveal .col:nth-child(7) .b { animation-delay: .30s; }
+  @keyframes barGrow { from { transform: scaleY(.02); } }
 
   /* panes fill the sheet; charts keep a real, fixed height */
   .pane .card { margin-bottom: 0; flex: 0 0 auto; display: flex; flex-direction: column; }
@@ -865,12 +889,15 @@
   .nhandle { align-self: center; border: 0; cursor: pointer; background: var(--accent); color: #fff;
     width: 40px; padding: 14px 0; border-radius: 16px 0 0 16px; display: flex; flex-direction: column; align-items: center; gap: 6px;
     box-shadow: -4px 6px 18px color-mix(in srgb, var(--accent) 30%, transparent); font-size: 14px; transition: background .3s; }
+  .nhandle:hover { filter: brightness(1.06); box-shadow: -6px 8px 22px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .nhandle:active { transform: scale(.96); }
   .nhandle .vt { writing-mode: vertical-rl; letter-spacing: 1px; }
   .nhandle svg { transition: transform .35s; }
   .ndrawer.open .nhandle svg.chev { transform: rotate(180deg); }
-  .npanel { direction: rtl; width: min(340px, 84vw); max-height: min(600px, 84dvh); display: flex; flex-direction: column; gap: 14px;
-    background: var(--surface); border: 1px solid var(--line); border-right: 0; border-radius: 22px 0 0 22px;
-    padding: 18px 18px 14px; box-shadow: var(--shadow); }
+  .npanel { direction: rtl; width: min(340px, 84vw); max-height: 92dvh; overflow: hidden; display: flex; flex-direction: column; gap: 12px;
+    background: color-mix(in srgb, var(--surface) 72%, transparent); border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-right: 0; border-radius: 26px 0 0 26px;
+    padding: 18px 18px 16px; box-shadow: 0 30px 80px -34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+    backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); }
   .nhead { display: flex; align-items: flex-start; justify-content: space-between; }
   .ntitle { display: flex; align-items: center; gap: 11px; color: var(--work); }
   .ntitle h3 { margin: 0; font-size: 19px; color: var(--text); }
@@ -906,20 +933,68 @@
   .nmix .nslider:active::-webkit-slider-thumb { transform: scale(1.2); cursor: grabbing; }
   .nmix .nslider::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 3px solid var(--work); cursor: grab; }
   .nmix-v { font-size: 11.5px; font-weight: 700; color: var(--muted); min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
-  .nstop { flex: none; width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--muted); cursor: pointer; display: grid; place-items: center; transition: .2s; }
+  .nstop { flex: none; width: 32px; height: 32px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); background: var(--surface); color: var(--muted); cursor: pointer; display: grid; place-items: center; box-shadow: 0 6px 14px -10px rgba(0,0,0,.4); transition: .2s; }
   .nstop:hover { color: var(--work); border-color: color-mix(in srgb, var(--work) 40%, var(--line)); transform: scale(1.06); }
   .nstop:active { transform: scale(.94); }
-  .npresets { display: flex; flex-wrap: wrap; gap: 7px; }
+  .nrevert { flex: none; width: 32px; height: 32px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); background: var(--surface); color: var(--muted); cursor: pointer; display: grid; place-items: center; box-shadow: 0 6px 14px -10px rgba(0,0,0,.4); transition: .2s; }
+  .nrevert:hover { color: var(--work); border-color: color-mix(in srgb, var(--work) 40%, var(--line)); transform: scale(1.06); }
+  .nrevert:active { transform: scale(.92); }
   .npchip { display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: transform .18s, background .24s, border-color .24s, color .24s; }
   .npchip:hover { border-color: color-mix(in srgb, var(--work) 42%, var(--line)); background: color-mix(in srgb, var(--work) 10%, transparent); }
   .npchip:active { transform: scale(.94); }
   .npchip.replay { color: var(--work); border-color: color-mix(in srgb, var(--work) 30%, var(--line)); }
-  .nsleep { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 2px; }
+  .nsleep { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; flex-wrap: wrap; }
   .nsl-lb { font-size: 12.5px; font-weight: 700; color: var(--muted); }
-  .nsl-seg { display: inline-flex; background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
-  .nsl-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer; transition: .2s; }
+  .nsl-seg { display: inline-flex; background: color-mix(in srgb, var(--text) 5%, transparent); border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); border-radius: 999px; padding: 3px; gap: 2px; box-shadow: inset 0 1px 3px rgba(0,0,0,.08); }
+  .nsl-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; padding: 5px 9px; border-radius: 999px; cursor: pointer; transition: .2s; }
   .nsl-seg button:hover { color: var(--text); }
   .nsl-seg button.on { background: var(--work); color: #fff; box-shadow: 0 3px 10px -4px color-mix(in srgb, var(--work) 70%, transparent); }
+  /* ---------- Ambient: favorites picker + knob tiles ---------- */
+  .nheadbtns { display: flex; align-items: center; gap: 2px; }
+  #noiseEdit.on { color: var(--work); }
+  .nmixwrap, .npick { display: flex; flex-direction: column; gap: 10px; }
+  .npick[hidden], .nmixwrap[hidden] { display: none !important; }
+  .ncol { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .nfloat { direction: rtl; width: min(340px, 84vw); background: color-mix(in srgb, var(--surface) 72%, transparent); border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-radius: 20px; padding: 10px 14px; box-shadow: 0 24px 60px -28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); }
+  .nfloat[hidden] { display: none !important; }
+  .nfloat .nsleep { padding-top: 0; }
+  .npick-hint { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+  .npick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 2px; }
+  .pchip { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 15px; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); background: var(--surface); box-shadow: 0 6px 16px -12px rgba(0,0,0,.35); color: var(--text); cursor: pointer; font: inherit; transition: transform .18s, background .24s, border-color .24s, box-shadow .24s; }
+  .pchip .pico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--work); background: color-mix(in srgb, var(--work) 12%, transparent); }
+  .pchip .pico svg { width: 18px; height: 18px; }
+  .pchip .pnm { font-size: 11px; font-weight: 700; }
+  .pchip:hover { border-color: color-mix(in srgb, var(--work) 40%, var(--line)); }
+  .pchip:active { transform: scale(.95); }
+  .pchip.sel { border-color: var(--work); background: color-mix(in srgb, var(--work) 12%, transparent); }
+  .pchip.sel .pico { background: var(--work); color: #fff; }
+  .pchip.dis { opacity: .38; cursor: not-allowed; }
+  .npick-done { margin-top: 2px; padding: 12px; border: 0; border-radius: 14px; background: var(--work); color: #fff; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 12px 26px -12px color-mix(in srgb, var(--work) 70%, transparent); transition: transform .15s, opacity .2s, box-shadow .2s; }
+  .npick-done:hover:not(:disabled) { box-shadow: 0 16px 30px -12px color-mix(in srgb, var(--work) 80%, transparent); }
+  .npick-done:disabled { opacity: .4; cursor: default; box-shadow: none; }
+  .npick-done:active:not(:disabled) { transform: scale(.98); }
+  .nlist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start; overflow: visible; flex: 0 0 auto; min-height: 0; padding: 2px; }
+  .ktile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); background: var(--surface); box-shadow: 0 8px 20px -14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.05); transition: border-color .24s, background .24s, box-shadow .24s, transform .18s; }
+  .ktile.on { border-color: color-mix(in srgb, var(--work) 50%, transparent); background: color-mix(in srgb, var(--work) 10%, var(--surface)); box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--work) 65%, transparent); }
+  .ktile:active { transform: scale(.97); }
+  .kicon { width: 32px; height: 32px; border-radius: 10px; border: 0; cursor: pointer; display: grid; place-items: center; color: var(--work); background: color-mix(in srgb, var(--work) 12%, transparent); transition: .2s; }
+  .kicon svg { width: 19px; height: 19px; }
+  .ktile.on .kicon { background: var(--work); color: #fff; }
+  .knob { width: 62px; height: 62px; position: relative; cursor: ns-resize; touch-action: none; outline: none; }
+  .knob svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ktrack { fill: none; stroke: color-mix(in srgb, var(--text) 12%, transparent); stroke-width: 7; }
+  .karc { fill: none; stroke: var(--work); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .05s linear; }
+  .ktile:not(.on) .karc { stroke: color-mix(in srgb, var(--work) 55%, var(--text)); }
+  .kval { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+  .kname { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+  .krem { position: absolute; top: 5px; left: 5px; width: 19px; height: 19px; border-radius: 50%; background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--muted); font-size: 13px; line-height: 19px; text-align: center; cursor: pointer; display: none; transition: .18s; }
+  .nmixwrap.editing .krem { display: block; }
+  .krem:hover { background: var(--work); color: #fff; }
+  .kadd { border-style: dashed; border-color: color-mix(in srgb, var(--work) 40%, var(--line)); color: var(--work); justify-content: center; font-size: 26px; font-weight: 300; cursor: pointer; min-height: 118px; display: none; background: transparent; }
+  .nmixwrap.editing .kadd { display: flex; }
+  .kadd:hover { background: color-mix(in srgb, var(--work) 8%, transparent); }
+  .ndrawer.open .ktile, .ndrawer.open .pchip { animation: nIn .42s cubic-bezier(.16,1,.3,1) both; }
+  .ndrawer.open .nlist .ktile:nth-child(1) { animation-delay: .04s; } .ndrawer.open .nlist .ktile:nth-child(2) { animation-delay: .09s; } .ndrawer.open .nlist .ktile:nth-child(3) { animation-delay: .14s; } .ndrawer.open .nlist .ktile:nth-child(n+4) { animation-delay: .19s; }
   .nfoot { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
   .nvol-ic { color: var(--muted); display: flex; }
   .nfoot input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 6px; border-radius: 999px; outline: none; cursor: pointer; background: linear-gradient(to left, var(--work) 0, var(--work) calc(var(--p, 70) * 1%), color-mix(in srgb, var(--text) 12%, transparent) calc(var(--p, 70) * 1%), color-mix(in srgb, var(--text) 12%, transparent) 100%); }
