@@ -916,3 +916,28 @@
   .logrow .lr { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .logrow .lr svg { color: color-mix(in srgb, var(--text) 40%, transparent); }
   .logrow .ld { color: var(--work); font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+
+
+/* ---------- Persian calendar ---------- */
+.calcard { padding-bottom: 12px; }
+.cal-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.cal-title { flex: 1; font: inherit; font-size: 16px; font-weight: 800; color: var(--text); background: none; border: 0; cursor: pointer; padding: 6px; }
+.cal-nav { width: 34px; height: 34px; border-radius: 10px; border: 0; font-size: 20px; line-height: 1; cursor: pointer; color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.cal-nav:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; direction: rtl; }
+.cal-grid .wh { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 4px 0; }
+.cal-grid .wh.fri { color: #e5484d; }
+.cal-grid .cd { position: relative; aspect-ratio: 1 / 1; min-height: 38px; border-radius: 10px; border: 1.5px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: inherit; font-size: 14px; font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); cursor: pointer; padding: 0; }
+.cal-grid .cd.e { visibility: hidden; cursor: default; }
+.cal-grid .cd small { font-size: 9.5px; font-weight: 600; color: var(--muted); line-height: 1; min-height: 9px; }
+.cal-grid .cd.hol { color: #e5484d; }
+.cal-grid .cd[data-l="1"] { background: color-mix(in srgb, var(--work) 22%, transparent); }
+.cal-grid .cd[data-l="2"] { background: color-mix(in srgb, var(--work) 40%, transparent); }
+.cal-grid .cd[data-l="3"] { background: color-mix(in srgb, var(--work) 62%, transparent); }
+.cal-grid .cd[data-l="4"] { background: color-mix(in srgb, var(--work) 85%, transparent); }
+.cal-grid .cd.today { border-color: var(--work); }
+.cal-grid .cd.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+.cal-grid .cd.fut small { opacity: .4; }
+.cal-sum { margin-top: 10px; font-size: 12.5px; text-align: center; }
+#calDay .ev { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; margin: 0 0 6px 6px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+#calDay .ev.h { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }

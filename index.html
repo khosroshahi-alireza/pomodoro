@@ -392,6 +392,7 @@
         <button data-t="pat">الگو</button>
         <button data-t="best">کارها</button>
         <button data-t="log">جلسات</button>
+        <button data-t="cal">تقویم</button>
       </div>
       <div class="stat-top">
         <div class="seg" id="statRange"><span class="ind"></span>
@@ -446,6 +447,19 @@
           <div class="card-h">پربازده‌ترین کارها <span class="muted" id="topSum"></span></div>
           <div class="top" id="topTasks"></div>
         </div>
+      </div>
+
+      <div class="pane" data-p="cal" hidden>
+        <div class="card calcard">
+          <div class="cal-h">
+            <button class="cal-nav" id="calPrev" type="button" aria-label="ماه قبل">›</button>
+            <button class="cal-title" id="calTitle" type="button" title="برو به امروز"></button>
+            <button class="cal-nav" id="calNext" type="button" aria-label="ماه بعد">‹</button>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-sum muted" id="calSum"></div>
+        </div>
+        <div class="card" id="calDay"></div>
       </div>
 
       <div class="pane" data-p="log" hidden>

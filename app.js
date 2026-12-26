@@ -995,10 +995,107 @@ window.startPomodoro = (cloud) => {
       ? (todayP >= goal ? '✓ امروز هدفت را زدی' : `${fa(Math.max(0, goal - todayP))} پومودورو تا هدف امروز`) + ` · ${fa(hit)} از ${fa(n)} روز به هدف رسیدی`
       : 'برای دیدن پیشرفت، یک عدد برای هدف روزانه انتخاب کن.';
 
+    if (statTab === 'cal') { if (!calSel) calSel = dayKey(); renderCal(); }
+    document.querySelector('#v-adv .stat-top').hidden = statTab === 'cal';
     // panes (the sheet never scrolls)
     document.querySelectorAll('#v-adv [data-p]').forEach(p => { p.hidden = p.dataset.p !== statTab; });
     moveInd($('statTab')); moveInd($('statRange'));
   }
+  // ---------- Persian (Jalali) calendar ----------
+  const JM = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+  const jFmt = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' });
+  const jParts = (d) => {
+    const o = {};
+    jFmt.formatToParts(d).forEach(p => { if (p.type === 'year' || p.type === 'month' || p.type === 'day') o[p.type] = parseInt(p.value, 10); });
+    return o; // { year, month, day }
+  };
+  const noon = (d) => { const x = new Date(d); x.setHours(12, 0, 0, 0); return x; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return noon(x); };
+  const jFirst = (d) => addDays(d, -(jParts(d).day - 1));
+  let calAnchor = null, calSel = null;
+  const HOL_URL = (y) => `https://raw.githubusercontent.com/hasan-ahani/shamsi-holidays/main/holidays/${y}.json`;
+  const holYears = {}; // jalali year -> { 'YYYY-MM-DD': { hol, ev[] } } | 'loading' | 'fail'
+  function loadHolidays(y) {
+    if (holYears[y]) return;
+    const ck = 'pomo-hol-' + y;
+    try {
+      const c = JSON.parse(localStorage.getItem(ck) || 'null');
+      if (c && c.map && Date.now() - c.at < 30 * 864e5) { holYears[y] = c.map; return; }
+    } catch (e) {}
+    holYears[y] = 'loading';
+    fetch(HOL_URL(y)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(arr => {
+      const map = {};
+      (arr || []).forEach(x => {
+        const ev = (x.events || []).map(e => ({ t: String(e.description || '').replace(/\s*\[[^\]]*\]\s*$/, ''), h: !!e.is_holiday })).filter(e => e.t);
+        if (ev.length) map[x.date] = { hol: !!x.is_holiday, ev };
+      });
+      holYears[y] = map;
+      try { localStorage.setItem(ck, JSON.stringify({ at: Date.now(), map })); } catch (e) {}
+      renderCal();
+    }).catch(() => { holYears[y] = 'fail'; setTimeout(() => { if (holYears[y] === 'fail') delete holYears[y]; }, 60000); });
+  }
+  const holInfo = (jp) => {
+    const m = holYears[jp.year];
+    return m && typeof m === 'object' ? m[`${jp.year}-${pad(jp.month)}-${pad(jp.day)}`] : null;
+  };
+  function renderCal() {
+    if (!$('calGrid')) return;
+    if (!calAnchor) calAnchor = jFirst(noon(new Date(now())));
+    const first = calAnchor, fp = jParts(first);
+    loadHolidays(fp.year);
+    $('calTitle').textContent = `${JM[fp.month - 1]} ${fa(fp.year)}`;
+    const goal = +(S.settings.dailyGoal) || 0;
+    const todayK = dayKey();
+    const lead = (first.getDay() + 1) % 7; // Saturday-first
+    let html = WD.map((w, i) => `<div class="wh${i === 6 ? ' fri' : ''}">${w[0]}</div>`).join('');
+    for (let i = 0; i < lead; i++) html += '<div class="cd e"></div>';
+    let tp = 0, tm = 0, active = 0;
+    for (let d = first, n = 0; jParts(d).month === fp.month && n < 32; d = addDays(d, 1), n++) {
+      const jp = jParts(d), k = dayKey(d), h = (S.history || {})[k] || {};
+      const p = h.pomos || 0; tp += p; tm += h.minutes || 0; if (p) active++;
+      const info = holInfo(jp);
+      const hol = d.getDay() === 5 || (info && info.hol);
+      const r = goal ? p / goal : p / 4;
+      const lvl = p === 0 ? 0 : r >= 1.25 ? 4 : r >= 0.75 ? 3 : r >= 0.4 ? 2 : 1;
+      const fut = parseKey(k) > parseKey(todayK);
+      html += `<button type="button" class="cd${hol ? ' hol' : ''}${k === todayK ? ' today' : ''}${k === calSel ? ' sel' : ''}${fut ? ' fut' : ''}" data-k="${k}" data-l="${lvl}" title="${info ? info.ev.map(e => e.t).join('، ') : ''}">${fa(jp.day)}<small>${p ? fa(p) + '🍅' : ''}</small></button>`;
+    }
+    $('calGrid').innerHTML = html;
+    $('calSum').textContent = tp ? `${fa(tp)} پومودورو · ${durTxt(tm)} · ${fa(active)} روز فعال` : 'در این ماه پومودورویی ثبت نشده';
+    renderCalDay();
+  }
+  function renderCalDay() {
+    const box = $('calDay'); if (!box) return;
+    if (!calSel) { box.hidden = true; return; }
+    box.hidden = false;
+    const [y, m, dd] = calSel.split('-').map(Number);
+    const d = new Date(y, m - 1, dd, 12), jp = jParts(d);
+    const h = (S.history || {})[calSel] || {};
+    const info = holInfo(jp);
+    const evs = info ? info.ev.map(e => `<span class="ev${e.h ? ' h' : ''}">${e.t.replace(/</g, '&lt;')}</span>`).join('') : '';
+    const sess = (S.sessions || []).filter(s => s && s.ts && dayKey(s.ts) === calSel).sort((a, b) => a.ts - b.ts);
+    const rows = sess.map(s => {
+      const en = new Date(s.ts).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+      const st = new Date(s.ts - (s.min || 0) * 60000).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+      return `<div class="logrow"><div class="lt"><span class="dot"></span><span class="nm">${(s.text || 'پومودورو').replace(/</g, '&lt;')}</span></div><div class="lr">${st} — ${en}</div><b class="ld">${fa(s.min || 0)}د</b></div>`;
+    }).join('');
+    box.innerHTML = `<div class="card-h">${longDate(d)} ${fa(jp.year)}<span class="muted">${fa(h.pomos || 0)} پومودورو · ${fa(h.minutes || 0)} دقیقه</span></div>${evs}${rows || '<div class="muted" style="font-size:13px">برای این روز جلسه‌ای ثبت نشده.</div>'}`;
+  }
+  (function bindCal() {
+    const shift = (n) => {
+      if (!calAnchor) calAnchor = jFirst(noon(new Date(now())));
+      calAnchor = jFirst(addDays(calAnchor, n > 0 ? 31 : -1));
+      renderCal();
+    };
+    $('calPrev').onclick = () => shift(-1);
+    $('calNext').onclick = () => shift(1);
+    $('calTitle').onclick = () => { calAnchor = jFirst(noon(new Date(now()))); calSel = dayKey(); renderCal(); };
+    $('calGrid').onclick = (e) => {
+      const b = e.target.closest('.cd[data-k]'); if (!b) return;
+      calSel = b.dataset.k; renderCal();
+    };
+  })();
+
   function renderSettings() {
     document.querySelectorAll('[data-s]').forEach(i => { if (document.activeElement !== i) i.value = S.settings[i.dataset.s]; });
     document.querySelectorAll('[data-sw]').forEach(b => b.classList.toggle('on', !!S.settings[b.dataset.sw]));
