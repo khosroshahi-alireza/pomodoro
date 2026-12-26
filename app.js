@@ -54,7 +54,7 @@ window.startPomodoro = (cloud) => {
   };
 
   const defaults = {
-    settings: { work: 25, short: 5, long: 15, interval: 4, autoStart: false, volume: 80, chime: 'classic', bgChange: false, theme: 'system', dailyGoal: 8, statsMode: 'simple' },
+    settings: { work: 25, short: 5, long: 15, interval: 4, autoStart: false, autoAmbient: false, volume: 80, chime: 'classic', bgChange: false, theme: 'system', dailyGoal: 8, statsMode: 'simple' },
     // the active (running or paused) session — endAt is a server-clock instant shared by all devices
     timer: { mode: 'work', running: false, endAt: null, remaining: 25 * 60, cycle: 0, sid: null },
     view: 'work',       // the mode tab currently being looked at
@@ -137,7 +137,7 @@ window.startPomodoro = (cloud) => {
     } catch {}
   }
   ['pointerdown', 'keydown', 'touchend'].forEach((ev) =>
-    document.addEventListener(ev, function once() { unlockAudio(); document.removeEventListener(ev, once); }, { passive: true }));
+    document.addEventListener(ev, function once() { unlockAudio(); try { Ambient.resumeSaved(); } catch {} document.removeEventListener(ev, once); }, { passive: true }));
   // each chime schedules ONE burst; alarm() repeats it. All are tuned loud.
   const CHIMES = {
     classic: { name: 'کلاسیک', gap: 1.1, burst(ctx, out, t) {
@@ -228,6 +228,122 @@ window.startPomodoro = (cloud) => {
   }
   mq.addEventListener && mq.addEventListener('change', applyTheme);
 
+  // ---------- Ambient sound mixer (Web Audio) ----------
+  // Registry drives the drawer UI so adding a sound is one line here.
+  // New clips are verified CC0 / public-domain loops (see sounds/LICENSES.txt).
+  const AMBIENT_SOUNDS = [
+    { key: 'rain',    fa: 'باران',             src: 'sounds/rain.wav' },
+    { key: 'rain2',   fa: 'باران پشت پنجره',   src: 'sounds/rain2.ogg' },
+    { key: 'ocean',   fa: 'اقیانوس',           src: 'sounds/ocean.wav' },
+    { key: 'thunder', fa: 'رعد و توفان',       src: 'sounds/thunder.ogg' },
+    { key: 'wind',    fa: 'باد میان درختان',   src: 'sounds/wind.ogg' },
+    { key: 'stream',  fa: 'جویبار',            src: 'sounds/stream.ogg' },
+    { key: 'forest',  fa: 'جنگل آرام',         src: 'sounds/forest.ogg' },
+    { key: 'fire',    fa: 'شومینه',            src: 'sounds/fire.ogg' },
+    { key: 'fan',     fa: 'پنکه',              src: 'sounds/fan.wav' },
+    { key: 'white',   fa: 'نویز سفید',         src: 'sounds/white.wav' },
+    { key: 'pink',    fa: 'نویز صورتی',        src: 'sounds/pink.wav' },
+    { key: 'brown',   fa: 'نویز قهوه‌ای',      src: 'sounds/brown.wav' },
+  ];
+  const AMBIENT_ICONS = {
+    rain: '<path d="M7 15a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.5 8 3.8 3.8 0 0 1 18 15"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/>',
+    rain2: '<rect x="4" y="3" width="16" height="14" rx="2"/><path d="M12 3v14M4 10h16"/><path d="M7 20l-1 1.5M12 20l-1 1.5M17 20l-1 1.5"/>',
+    ocean: '<path d="M2 8c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2M2 14c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2"/>',
+    thunder: '<path d="M7 15a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.5 8 3.8 3.8 0 0 1 18 15"/><path d="M13 12l-3 4h3l-2 4"/>',
+    wind: '<path d="M3 8h10a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h9a2 2 0 1 1-2 2"/>',
+    stream: '<path d="M4 5c3 0 3 2 6 2s3-2 6-2M4 10c3 0 3 2 6 2s3-2 6-2M4 15c3 0 3 2 6 2s3-2 6-2M4 20c3 0 3 1.5 6 1.5"/>',
+    forest: '<path d="M12 3l4 6h-2l3 5h-3l2 4H8l2-4H7l3-5H8z"/><path d="M12 18v3"/>',
+    fire: '<path d="M12 3c1 3-2 4-2 7a2 2 0 0 0 4 0c0-1 0-2-1-3 3 1 4 4 4 6a5 5 0 0 1-10 0c0-4 3-6 5-10z"/>',
+    fan: '<circle cx="12" cy="12" r="1.6"/><path d="M12 10.4c0-3 1-5 3-5s2.5 3 0 5M13.6 12c3 0 5 1 5 3s-3 2.5-5 0M10.4 12c-3 0-5-1-5-3s3-2.5 5 0M12 13.6c0 3-1 5-3 5s-2.5-3 0-5"/>',
+    white: '<path d="M3 12h1.5M6 9v6M9 6v12M12 10v4M15 4v16M18 8v8M21 11v2"/>',
+    pink: '<path d="M3 12h2l2-5 3 12 3-16 3 12 2-3h3"/>',
+    brown: '<path d="M3 14c3 0 3-4 6-4s3 4 6 4 3-4 6-4M3 18c3 0 3-2 6-2s3 2 6 2 3-2 6-2"/>',
+  };
+  const Ambient = (function () {
+    const BREAK_DUCK = 0.22;      // master level during a break (gentle reduce, not full stop)
+    const FADE_IN = 0.6, FADE_OUT = 0.8;
+    let duck = 1;
+    // Each sound is a plain looping <audio> element; the mix is done by setting el.volume
+    // (per-sound × master × break-duck). No Web Audio routing — that mutes file:// media.
+    const st = {};                 // key -> {el, mix, playing, loading, _raf}
+    AMBIENT_SOUNDS.forEach(s => { st[s.key] = { el: null, mix: getMix(s.key), playing: false, loading: false, _raf: 0 }; });
+
+    function getMasterVol() { return Math.max(0, Math.min(100, parseInt(localStorage.getItem('pomo-noise-vol') ?? '70', 10))); }
+    function getMix(key) {
+      try { const m = JSON.parse(localStorage.getItem('pomo-noise-mix') || '{}'); return (key in m) ? Math.max(0, Math.min(100, m[key])) : 70; }
+      catch { return 70; }
+    }
+    function saveMix() { const m = {}; for (const k in st) m[k] = st[k].mix; localStorage.setItem('pomo-noise-mix', JSON.stringify(m)); }
+    function getOn() { try { return JSON.parse(localStorage.getItem('pomo-noise-on') || '[]'); } catch { return []; } }
+    function saveOn() { localStorage.setItem('pomo-noise-on', JSON.stringify(Object.keys(st).filter(k => st[k].playing))); }
+
+    function eff(s) { return Math.max(0, Math.min(1, (s.mix / 100) * (getMasterVol() / 100) * 0.9 * duck)); }
+    function ensure(key) {
+      const s = st[key]; if (s.el) return s;
+      const def = AMBIENT_SOUNDS.find(x => x.key === key);
+      const el = new Audio(def.src); el.loop = true; el.preload = 'auto'; el.volume = 0.0001;
+      s.el = el; return s;
+    }
+    function ramp(s, target, secs) {
+      const el = s.el; if (!el) return;
+      cancelAnimationFrame(s._raf);
+      const from = el.volume, t0 = performance.now();
+      if (secs <= 0) { el.volume = Math.max(0.0001, target); return; }
+      const step = (now) => {
+        const p = Math.min(1, (now - t0) / (secs * 1000));
+        el.volume = Math.max(0.0001, from + (target - from) * p);
+        if (p < 1) s._raf = requestAnimationFrame(step);
+      };
+      s._raf = requestAnimationFrame(step);
+    }
+    function play(key) {
+      const s = st[key]; if (!s || s.playing) return;
+      ensure(key);
+      s.playing = true;
+      s.el.volume = 0.0001;
+      const pr = s.el.play();
+      if (pr && pr.catch) pr.catch(() => { s.playing = false; notify(); });
+      ramp(s, eff(s), FADE_IN);
+      saveOn(); notify();
+    }
+    function stop(key) {
+      const s = st[key]; if (!s || !s.playing) return;
+      s.playing = false;
+      const el = s.el;
+      ramp(s, 0.0001, FADE_OUT);
+      setTimeout(() => { if (!st[key].playing) { try { el.pause(); } catch {} } }, (FADE_OUT + 0.1) * 1000);
+      saveOn(); notify();
+    }
+    function toggle(key) { if (st[key].playing) stop(key); else play(key); }
+    function setMix(key, v) {
+      const s = st[key]; if (!s) return;
+      s.mix = Math.max(0, Math.min(100, v)); saveMix();
+      if (s.playing) ramp(s, eff(s), 0.06);
+    }
+    function setMaster(v) {
+      localStorage.setItem('pomo-noise-vol', String(v));
+      for (const k in st) { const s = st[k]; if (s.playing) ramp(s, eff(s), 0.06); }
+    }
+    function applyDuck() { for (const k in st) { const s = st[k]; if (s.playing) ramp(s, eff(s), 1.0); } }
+    function stopAll() { Object.keys(st).forEach(k => { if (st[k].playing) stop(k); }); }
+    function resumeSaved() {
+      if (!S.settings.autoAmbient) return;
+      const on = getOn();
+      if (!on.length) return;
+      on.forEach(k => { if (st[k] && !st[k].playing) play(k); });
+    }
+    // called by the timer whenever the phase or run-state changes
+    function setPhase(mode, running) {
+      if (!S.settings.autoAmbient) { return; }
+      const isBreak = mode === 'short' || mode === 'long';
+      const nd = isBreak ? BREAK_DUCK : 1;
+      if (nd !== duck) { duck = nd; applyDuck(); }
+      if (!isBreak && running) resumeSaved();
+    }
+    let cb = null; function onNotify(fn) { cb = fn; } function notify() { cb && cb(); }
+    return { play, stop, toggle, setMix, setMaster, stopAll, setPhase, resumeSaved, onNotify, isPlaying: k => !!(st[k] && st[k].playing), isLoading: k => !!(st[k] && st[k].loading), getMix: k => st[k].mix, master: getMasterVol };
+  })();
+
   // ---------- Timer logic ----------
   function resetTimer(m) {
     S.timer.mode = m;
@@ -246,6 +362,7 @@ window.startPomodoro = (cloud) => {
     S.timer.running = true;
     S.timer.sid = `${S.timer.mode}-${S.timer.endAt}-${Math.random().toString(36).slice(2, 7)}`;
     try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {}
+    Ambient.setPhase(S.timer.mode, true);
     save(); render();
   }
   function pause() {
@@ -283,6 +400,7 @@ window.startPomodoro = (cloud) => {
     resetTimer(next);
     S.view = next;
     if (!silent && S.settings.autoStart) start();
+    Ambient.setPhase(S.timer.mode, S.timer.running);
     save(); render();
   }
 
@@ -1260,7 +1378,11 @@ window.startPomodoro = (cloud) => {
     inp.dispatchEvent(new Event('change', { bubbles: true }));
     wrap.classList.remove('bump'); void wrap.offsetWidth; wrap.classList.add('bump');
   });
-  document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { S.settings[b.dataset.sw] = !S.settings[b.dataset.sw]; save(); render(); });
+  document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {
+    S.settings[b.dataset.sw] = !S.settings[b.dataset.sw];
+    if (b.dataset.sw === 'autoAmbient') { if (S.settings.autoAmbient) Ambient.setPhase(S.timer.mode, S.timer.running); else Ambient.setPhase('work', false); }
+    save(); render();
+  });
   $('volume').oninput = () => { S.settings.volume = +$('volume').value; save(); renderSettings(); };
   $('volume').onchange = () => alarm(true);
   $('testSound').onclick = () => {
@@ -1336,25 +1458,41 @@ window.startPomodoro = (cloud) => {
   $('handle').onclick = () => { S.drawer = !S.drawer; save(); renderTasks(); };
 
   // ---------- Ambient sound drawer ----------
-  const nAudios = {}; let nPlaying = null;
-  const nVol0 = Math.max(0, Math.min(100, parseInt(localStorage.getItem('pomo-noise-vol') ?? '70', 10)));
-  const setNVol = (v) => { localStorage.setItem('pomo-noise-vol', String(v)); if ($('noiseVolVal')) $('noiseVolVal').textContent = fa(v) + '٪'; for (const k in nAudios) nAudios[k].volume = (v / 100) * 0.9; };
-  const openNoise = () => { $('ndrawer').classList.add('open'); };
-  const closeNoise = () => { $('ndrawer').classList.remove('open'); }; // sound keeps playing — it's ambient
-  const stopSnd = () => { if (nPlaying) { nAudios[nPlaying].pause(); document.querySelector(`.nsound[data-snd="${nPlaying}"]`)?.classList.remove('playing'); nPlaying = null; } };
-  const playSnd = (key, src) => {
-    if (nPlaying === key) { stopSnd(); return; }
-    stopSnd();
-    let a = nAudios[key];
-    if (!a) { a = new Audio(src); a.loop = true; a.preload = 'auto'; nAudios[key] = a; a.addEventListener('error', () => { if (nPlaying === key) stopSnd(); }); }
-    a.volume = (parseInt(localStorage.getItem('pomo-noise-vol') ?? '70', 10) / 100) * 0.9;
-    a.play().then(() => { nPlaying = key; document.querySelector(`.nsound[data-snd="${key}"]`)?.classList.add('playing'); }).catch(() => {});
-  };
+  const closeNoise = () => $('ndrawer')?.classList.remove('open'); // sound keeps playing — it's ambient
   if ($('nhandle')) {
-    $('nhandle').onclick = () => $('ndrawer').classList.toggle('open');
+    const listEl = $('nlist');
+    // build rows from the registry (one line per sound — add/edit in AMBIENT_SOUNDS)
+    listEl.innerHTML = AMBIENT_SOUNDS.map(s => `
+      <div class="nsrow" data-snd="${s.key}">
+        <button class="nsound" type="button" data-snd="${s.key}">
+          <span class="nsi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${AMBIENT_ICONS[s.key] || ''}</svg></span>
+          <span class="nsn">${s.fa}</span>
+          <span class="nsp"><svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="eq"><i></i><i></i><i></i></span></span>
+        </button>
+        <div class="nmix"><input type="range" class="nslider" min="0" max="100" step="1" data-mix="${s.key}" value="${Ambient.getMix(s.key)}" aria-label="بلندی ${s.fa}"><span class="nmix-v">${fa(Ambient.getMix(s.key))}٪</span></div>
+      </div>`).join('');
+    listEl.querySelectorAll('.nsound').forEach(b => b.onclick = () => { audio(); Ambient.toggle(b.dataset.snd); });
+    listEl.querySelectorAll('.nslider').forEach(r => {
+      const setP = () => r.style.setProperty('--p', r.value);
+      setP();
+      r.oninput = () => { Ambient.setMix(r.dataset.mix, +r.value); const lab = r.parentElement.querySelector('.nmix-v'); if (lab) lab.textContent = fa(+r.value) + '٪'; setP(); };
+    });
+    const paint = () => listEl.querySelectorAll('.nsrow').forEach(row => {
+      const k = row.dataset.snd, btn = row.querySelector('.nsound');
+      btn.classList.toggle('playing', Ambient.isPlaying(k));
+      btn.classList.toggle('loading', Ambient.isLoading(k));
+    });
+    Ambient.onNotify(paint);
+    const mv = $('noiseVol');
+    if (mv) {
+      const v0 = Ambient.master(); mv.value = v0; mv.style.setProperty('--p', v0);
+      if ($('noiseVolVal')) $('noiseVolVal').textContent = fa(v0) + '٪';
+      mv.oninput = () => { Ambient.setMaster(+mv.value); mv.style.setProperty('--p', mv.value); if ($('noiseVolVal')) $('noiseVolVal').textContent = fa(+mv.value) + '٪'; };
+    }
+    if ($('noiseStop')) $('noiseStop').onclick = () => Ambient.stopAll();
+    $('nhandle').onclick = () => { const d = $('ndrawer'); const willOpen = !d.classList.contains('open'); d.classList.toggle('open'); if (willOpen) { audio(); paint(); } };
     $('noiseClose').onclick = closeNoise;
-    if ($('noiseVol')) { $('noiseVol').value = nVol0; setNVol(nVol0); $('noiseVol').oninput = () => setNVol(+$('noiseVol').value); }
-    document.querySelectorAll('.nsound').forEach(b => b.onclick = () => playSnd(b.dataset.snd, b.dataset.src));
+    paint();
   }
 
   // ---------- Export / Import ----------

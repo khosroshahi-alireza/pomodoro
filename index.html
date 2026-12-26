@@ -344,20 +344,14 @@
       </div>
       <button class="icon" id="noiseClose" title="بستن"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
-    <div class="nlist" id="nlist">
-      <button class="nsound" data-snd="rain" data-src="sounds/rain.wav"><span class="nsi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.5 8 3.8 3.8 0 0 1 18 15"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/></svg></span><span class="nsn">باران</span><span class="nsp"><svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="eq"><i></i><i></i><i></i></span></span></button>
-      <button class="nsound" data-snd="ocean" data-src="sounds/ocean.wav"><span class="nsi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2M2 14c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2"/></svg></span><span class="nsn">اقیانوس</span><span class="nsp"><svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="eq"><i></i><i></i><i></i></span></span></button>
-      <button class="nsound" data-snd="fan" data-src="sounds/fan.wav"><span class="nsi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.6"/><path d="M12 10.4c0-3 1-5 3-5s2.5 3 0 5M13.6 12c3 0 5 1 5 3s-3 2.5-5 0M10.4 12c-3 0-5-1-5-3s3-2.5 5 0M12 13.6c0 3-1 5-3 5s-2.5-3 0-5"/></svg></span><span class="nsn">پنکه</span><span class="nsp"><svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="eq"><i></i><i></i><i></i></span></span></button>
-      <button class="nsound" data-snd="white" data-src="sounds/white.wav"><span class="nsi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12h1.5M6 9v6M9 6v12M12 10v4M15 4v16M18 8v8M21 11v2"/></svg></span><span class="nsn">نویز سفید</span><span class="nsp"><svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="eq"><i></i><i></i><i></i></span></span></button>
-      <button class="nsound" data-snd="pink" data-src="sounds/pink.wav"><span class="nsi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12h2l2-5 3 12 3-16 3 12 2-3h3"/></svg></span><span class="nsn">نویز صورتی</span><span class="nsp"><svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="eq"><i></i><i></i><i></i></span></span></button>
-      <button class="nsound" data-snd="brown" data-src="sounds/brown.wav"><span class="nsi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 14c3 0 3-4 6-4s3 4 6 4 3-4 6-4M3 18c3 0 3-2 6-2s3 2 6 2 3-2 6-2"/></svg></span><span class="nsn">نویز قهوه‌ای</span><span class="nsp"><svg class="ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="eq"><i></i><i></i><i></i></span></span></button>
-    </div>
+    <div class="nlist" id="nlist"></div>
     <div class="nfoot">
       <span class="nvol-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span>
       <input type="range" min="0" max="100" step="5" id="noiseVol" />
       <b class="nvol-num" id="noiseVolVal"></b>
+      <button class="nstop" id="noiseStop" title="توقف همه"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
     </div>
-    <div class="nhint">یک‌بار پخش کنی، روی دستگاهت ذخیره می‌شود و دفعهٔ بعد بدون اینترنت هم در دسترس است.</div>
+    <div class="nhint">هر صدا اسلایدر خودش را دارد؛ می‌توانی چند را با هم قاطی کنی. انتخاب‌ها روی دستگاهت ذخیره می‌شود و بعد از یک‌بار پخش، آفلاین هم در دسترس است.</div>
   </div>
 </aside>
 
@@ -526,6 +520,7 @@
         </div>
       </div>
       <div class="row"><span class="lb"><i class="ri"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></i><span class="tx">تغییر رنگ پس‌زمینه هنگام اجرا</span></span><button class="switch" data-sw="bgChange" aria-label="تغییر رنگ پس‌زمینه"></button></div>
+      <div class="row"><span class="lb"><i class="ri"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h2l2-6 3 14 3-18 3 12 2-4h4"/></svg></i><span class="tx">پخش خودکار صدا با تایمر<span class="muted" style="display:block;font-size:12px;margin-top:2px;font-weight:400">در تمرکز پخش، در استراحت آرام کم می‌شود</span></span></span><button class="switch" data-sw="autoAmbient" aria-label="پخش خودکار صدا با تایمر"></button></div>
       <div class="row">
         <span class="lb"><i class="ri"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg></i><span class="tx">حالت نمایش</span></span>
         <div class="seg" id="themeSeg"><span class="ind"></span>

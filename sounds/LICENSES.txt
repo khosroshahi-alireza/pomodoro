@@ -1,0 +1,32 @@
+Ambient sound files — licensing & provenance
+=============================================
+
+All NEW clips added in the ambient-mixer update are verified CC0 1.0 / Public
+Domain. No attribution is legally required, but sources are recorded here for
+transparency (this folder is public on GitHub).
+
+Real recordings (Ogg Vorbis), from the curated library
+"RinvalAi/brown-noise-library" — every file there was checked against its
+Wikimedia Commons page (see that repo's LICENSES.md):
+
+  thunder.ogg  <- summer-thunderstorm.ogg   Public domain   author: stephan
+               source: https://commons.wikimedia.org/wiki/File:Thunderstorm_after_hot_summer_day_17_minutes_01_of_04.ogg
+  wind.ogg     <- wind-in-trees.ogg         CC0 1.0         author: dbspin
+               source: https://commons.wikimedia.org/wiki/File:245286_dbspin_grunewald.wav
+  stream.ogg   <- mountain-stream.ogg       CC0 1.0         author: Extemporalist
+               source: https://commons.wikimedia.org/wiki/File:Snowmelt_flowing_into_lake_at_Okanagan_Mountain_Provincial_Park.flac
+  forest.ogg   <- quiet-forest.ogg          Public domain   author: nille
+               source: https://commons.wikimedia.org/wiki/File:20090610_0_ambience.ogg
+  rain2.ogg    <- rain-window.ogg           Public domain   author: cori
+               source: https://commons.wikimedia.org/wiki/File:Rain_against_the_window.ogg
+
+  fire.ogg     <- fire-1.ogg                CC0 1.0         OpenGameArt
+               source: https://opengameart.org/content/fire-crackling
+
+Original synthetic loops (unmodified, procedurally generated — no copyright):
+  rain.wav, ocean.wav, fan.wav, white.wav, pink.wav, brown.wav
+  (5 s, 22050 Hz, mono 16-bit)
+
+Not included (searched, but no reliable CC0 + iOS-friendly loop was found):
+  cafe / coffee-shop ambience, keyboard typing. These are left out rather than
+  shipping a file whose license could not be verified as CC0 / Public Domain.

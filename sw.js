@@ -1,6 +1,6 @@
 // Minimal service worker: enables installability + iOS web-app notifications,
 // keeps the app working offline. Network-first for our own files so updates show fast.
-const CACHE = 'pomo-shell-v2';
+const CACHE = 'pomo-shell-v4';
 const SHELL = ['./index.html', './styles.css', './app.js', './auth.js', './fx.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
