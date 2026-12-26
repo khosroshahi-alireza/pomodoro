@@ -941,3 +941,6 @@
 .cal-sum { margin-top: 10px; font-size: 12.5px; text-align: center; }
 #calDay .ev { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; margin: 0 0 6px 6px; background: color-mix(in srgb, var(--text) 7%, transparent); }
 #calDay .ev.h { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
+
+#m-cal .sheet { max-width: 440px; }
+#m-cal .calbody { overflow-y: auto; }

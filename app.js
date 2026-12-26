@@ -995,8 +995,6 @@ window.startPomodoro = (cloud) => {
       ? (todayP >= goal ? '✓ امروز هدفت را زدی' : `${fa(Math.max(0, goal - todayP))} پومودورو تا هدف امروز`) + ` · ${fa(hit)} از ${fa(n)} روز به هدف رسیدی`
       : 'برای دیدن پیشرفت، یک عدد برای هدف روزانه انتخاب کن.';
 
-    if (statTab === 'cal') { if (!calSel) calSel = dayKey(); renderCal(); }
-    document.querySelector('#v-adv .stat-top').hidden = statTab === 'cal';
     // panes (the sheet never scrolls)
     document.querySelectorAll('#v-adv [data-p]').forEach(p => { p.hidden = p.dataset.p !== statTab; });
     moveInd($('statTab')); moveInd($('statRange'));
@@ -1162,6 +1160,7 @@ window.startPomodoro = (cloud) => {
   const openModal = (n) => {
     $('m-' + n).classList.add('open');
     if (n === 'stats') { S.settings.statsMode = 'simple'; document.querySelectorAll('#statMode button').forEach(b => b.classList.toggle('on', b.dataset.sm === 'simple')); moveInd($('statMode')); statsDirty = true; renderStats(); }
+    if (n === 'cal') { calAnchor = jFirst(noon(new Date(now()))); calSel = dayKey(); renderCal(); }
     if (n === 'settings') { moveInd($('setTab')); moveInd($('themeSeg')); }
   };
   const closeModals = () => { closeMenu(); $('ctip').classList.remove('show'); document.querySelectorAll('.modal').forEach(m => m.classList.remove('open')); };
