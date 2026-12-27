@@ -109,52 +109,171 @@ window.startPomodoro = (cloud) => {
   const inProgress = () => S.timer.running || S.timer.remaining < dur(S.timer.mode);
   const onActive = () => S.view === S.timer.mode;
 
-  // ---------- Sound (loud, selectable chimes) ----------
+  // ---------- Sound (loud, selectable chimes + iOS/iPadOS Safari safe playback) ----------
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function setPlaybackSession() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {}
+  }
+
   let actx = null, keepAlive = null;
+  function attachKeepAlive() {
+    try {
+      if (!actx || keepAlive || actx.state !== 'running') return;
+      const buf = actx.createBuffer(1, Math.min(actx.sampleRate, 4096), actx.sampleRate);
+      const src = actx.createBufferSource();
+      const g = actx.createGain();
+      g.gain.value = 0.0001;
+      src.buffer = buf; src.loop = true;
+      src.connect(g); g.connect(actx.destination);
+      src.start(0);
+      keepAlive = src;
+    } catch {}
+  }
   function audio() {
     try {
       if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
-      // iOS: a silent looping source keeps the AudioContext alive so the alarm can fire later
-      if (actx && !keepAlive && actx.state === 'running') {
-        const buf = actx.createBuffer(1, 1, actx.sampleRate);
-        const src = actx.createBufferSource();
-        src.buffer = buf; src.loop = true; src.volume = 0.0001;
-        src.connect(actx.destination); src.start(0);
-        keepAlive = src;
+      if (actx.state !== 'running') {
+        const p = actx.resume();
+        if (p && p.then) p.then(attachKeepAlive).catch(() => {});
+      } else {
+        attachKeepAlive();
       }
     } catch {}
     return actx;
   }
-  // unlock audio inside a real user gesture (required on iOS)
-  function unlockAudio() {
-    audio();
-    try {
-      const ctx = actx; if (!ctx) return;
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      g.gain.value = 0.0001; o.connect(g); g.connect(ctx.destination);
-      o.start(0); o.stop(ctx.currentTime + 0.03);
-    } catch {}
+
+  // ---------- Pure-JS 16-bit mono PCM WAV encoder (bypasses iOS Web Audio mute switch & suspension) ----------
+  const WAV_SR = 22050;
+  function encodeWavBytes(samples, sr) {
+    const n = samples.length;
+    const buf = new ArrayBuffer(44 + n * 2);
+    const dv = new DataView(buf);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    dv.setUint32(4, 36 + n * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    dv.setUint32(16, 16, true);
+    dv.setUint16(20, 1, true);          // PCM
+    dv.setUint16(22, 1, true);          // mono
+    dv.setUint32(24, sr, true);
+    dv.setUint32(28, sr * 2, true);     // byte rate
+    dv.setUint16(32, 2, true);          // block align
+    dv.setUint16(34, 16, true);         // bits per sample
+    writeStr(36, 'data');
+    dv.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      dv.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return new Uint8Array(buf);
   }
-  ['pointerdown', 'keydown', 'touchend'].forEach((ev) =>
-    document.addEventListener(ev, function once() { unlockAudio(); try { Ambient.resumeSaved(); } catch {} document.removeEventListener(ev, once); }, { passive: true }));
+  function makeWavBlobUrl(samples, sr) {
+    const bytes = encodeWavBytes(samples, sr);
+    return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+  }
+  // Tiny ~50ms silent WAV data URI used only to unlock alarmEl inside a user gesture
+  const SILENT_WAV = (() => {
+    try {
+      const bytes = encodeWavBytes(new Float32Array(400), 8000);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return 'data:audio/wav;base64,' + btoa(bin);
+    } catch { return ''; }
+  })();
+  // 4-second inaudible keep-alive WAV with ±1 LSB dither (~-90 dBFS) so iOS CoreAudio/AVFoundation
+  // keeps the page alive and audio session active while the user switches apps
+  const KEEPALIVE_WAV_URL = (() => {
+    try {
+      const samples = new Float32Array(32000); // 4s at 8000 Hz
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] = ((i & 255) === 0) ? ((i & 256) ? 1.1 / 32767 : -1 / 32768) : 0;
+      }
+      return makeWavBlobUrl(samples, 8000);
+    } catch { return ''; }
+  })();
+
+  function oscSample(type, phase) {
+    const p = phase - Math.floor(phase);
+    if (type === 'square') return p < 0.5 ? 1 : -1;
+    if (type === 'triangle') return p < 0.25 ? 4 * p : (p < 0.75 ? 2 - 4 * p : 4 * p - 4);
+    if (type === 'sawtooth') return 2 * p - 1;
+    return Math.sin(2 * Math.PI * p);
+  }
+  function mixTone(out, sr, type, freq, tStart, dur, peak, atk = 0.012) {
+    const i0 = Math.max(0, Math.floor(tStart * sr));
+    const i1 = Math.min(out.length, Math.ceil((tStart + dur + 0.02) * sr));
+    const endT = tStart + dur;
+    const vMin = 0.0001;
+    const upRatio = peak / vMin;
+    const dnRatio = vMin / peak;
+    for (let i = i0; i < i1; i++) {
+      const dt = i / sr - tStart;
+      if (dt < 0) continue;
+      let env;
+      if (dt < atk) {
+        env = vMin * Math.pow(upRatio, dt / atk);
+      } else if (dt <= dur) {
+        env = peak * Math.pow(dnRatio, (dt - atk) / Math.max(0.001, dur - atk));
+      } else {
+        break;
+      }
+      if (i / sr > endT) break;
+      out[i] += oscSample(type, freq * dt) * env;
+    }
+  }
+  function mixSiren(out, sr, tStart) {
+    const dur = 0.86;
+    const i0 = Math.max(0, Math.floor(tStart * sr));
+    const i1 = Math.min(out.length, Math.ceil((tStart + 0.9) * sr));
+    const vMin = 0.0001, peak = 0.55;
+    let phase = 0;
+    for (let i = i0; i < i1; i++) {
+      const dt = i / sr - tStart;
+      if (dt < 0 || dt > dur) continue;
+      const freq = dt < 0.4
+        ? 620 + (1180 - 620) * (dt / 0.4)
+        : 1180 + (620 - 1180) * Math.min(1, (dt - 0.4) / 0.4);
+      let env;
+      if (dt < 0.05) env = vMin * Math.pow(peak / vMin, dt / 0.05);
+      else if (dt < 0.7) env = peak;
+      else env = peak * Math.pow(vMin / peak, (dt - 0.7) / (dur - 0.7));
+      phase += freq / sr;
+      out[i] += oscSample('sawtooth', phase) * env;
+    }
+  }
+
   // each chime schedules ONE burst; alarm() repeats it. All are tuned loud.
   const CHIMES = {
-    classic: { name: 'کلاسیک', gap: 1.1, burst(ctx, out, t) {
+    classic: { name: 'کلاسیک', gap: 1.1, tail: 0.55, burst(ctx, out, t) {
       [880, 880, 1320].forEach((f, i) => tone(ctx, out, 'square', f, t + i * 0.18, 0.16, 0.5));
+    }, synth(out, sr, t) {
+      [880, 880, 1320].forEach((f, i) => mixTone(out, sr, 'square', f, t + i * 0.18, 0.16, 0.5));
     } },
-    bell: { name: 'زنگ', gap: 1.3, burst(ctx, out, t) {
+    bell: { name: 'زنگ', gap: 1.3, tail: 1.62, burst(ctx, out, t) {
       // inharmonic partials -> real bell ring, long decay
       [[660, 1], [1760, 0.5], [2640, 0.28]].forEach(([f, a]) => tone(ctx, out, 'sine', f, t, 1.1, 0.6 * a));
       [[880, 1], [2340, 0.5]].forEach(([f, a]) => tone(ctx, out, 'sine', f, t + 0.5, 1.1, 0.55 * a));
+    }, synth(out, sr, t) {
+      [[660, 1], [1760, 0.5], [2640, 0.28]].forEach(([f, a]) => mixTone(out, sr, 'sine', f, t, 1.1, 0.6 * a));
+      [[880, 1], [2340, 0.5]].forEach(([f, a]) => mixTone(out, sr, 'sine', f, t + 0.5, 1.1, 0.55 * a));
     } },
-    digital: { name: 'دیجیتال', gap: 0.9, burst(ctx, out, t) {
+    digital: { name: 'دیجیتال', gap: 0.9, tail: 0.45, burst(ctx, out, t) {
       [1046, 1568, 2093, 1568].forEach((f, i) => tone(ctx, out, 'square', f, t + i * 0.11, 0.1, 0.5));
+    }, synth(out, sr, t) {
+      [1046, 1568, 2093, 1568].forEach((f, i) => mixTone(out, sr, 'square', f, t + i * 0.11, 0.1, 0.5));
     } },
-    marimba: { name: 'ماریمبا', gap: 1.15, burst(ctx, out, t) {
+    marimba: { name: 'ماریمبا', gap: 1.15, tail: 0.92, burst(ctx, out, t) {
       [523, 659, 784, 1046].forEach((f, i) => tone(ctx, out, 'triangle', f, t + i * 0.13, 0.5, 0.75, 0.02));
+    }, synth(out, sr, t) {
+      [523, 659, 784, 1046].forEach((f, i) => mixTone(out, sr, 'triangle', f, t + i * 0.13, 0.5, 0.75, 0.02));
     } },
-    siren: { name: 'آژیر', gap: 1.5, burst(ctx, out, t) {
+    siren: { name: 'آژیر', gap: 1.5, tail: 0.92, burst(ctx, out, t) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sawtooth'; o.frequency.setValueAtTime(620, t);
       o.frequency.linearRampToValueAtTime(1180, t + 0.4); o.frequency.linearRampToValueAtTime(620, t + 0.8);
@@ -162,13 +281,209 @@ window.startPomodoro = (cloud) => {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.05);
       g.gain.setValueAtTime(0.55, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.86);
       o.start(t); o.stop(t + 0.9);
+    }, synth(out, sr, t) {
+      mixSiren(out, sr, t);
     } },
-    crystal: { name: 'کریستال', gap: 1.25, burst(ctx, out, t) {
+    crystal: { name: 'کریستال', gap: 1.25, tail: 1.0, burst(ctx, out, t) {
       // bright glassy ascending arpeggio + upper shimmer
       [1046, 1318, 1568, 2093].forEach((f, i) => tone(ctx, out, 'sine', f, t + i * 0.12, 0.62, 0.6, 0.008));
       [2093, 2637].forEach((f, i) => tone(ctx, out, 'sine', f, t + 0.06 + i * 0.12, 0.5, 0.24, 0.008));
+    }, synth(out, sr, t) {
+      [1046, 1318, 1568, 2093].forEach((f, i) => mixTone(out, sr, 'sine', f, t + i * 0.12, 0.62, 0.6, 0.008));
+      [2093, 2637].forEach((f, i) => mixTone(out, sr, 'sine', f, t + 0.06 + i * 0.12, 0.5, 0.24, 0.008));
     } }
   };
+
+  const chimeWavCache = new Map();
+  function buildChimeWav(chimeKey, volPercent, reps) {
+    const ch = CHIMES[chimeKey] || CHIMES.classic;
+    const vol = Math.max(0, Math.min(1, volPercent / 100));
+    const t0 = 0.03;
+    let totalDur, samples;
+    if (reps === 'ring') {
+      // Single continuous multi-round alarm WAV (2 rounds × 2 bursts) with no gap where iOS can drop audio
+      totalDur = 4.03 + ch.gap + ch.tail + 0.1;
+      samples = new Float32Array(Math.ceil(totalDur * WAV_SR));
+      ch.synth(samples, WAV_SR, t0);
+      ch.synth(samples, WAV_SR, t0 + ch.gap);
+      ch.synth(samples, WAV_SR, 4.03);
+      ch.synth(samples, WAV_SR, 4.03 + ch.gap);
+    } else {
+      totalDur = t0 + (reps - 1) * ch.gap + ch.tail + 0.06;
+      samples = new Float32Array(Math.ceil(totalDur * WAV_SR));
+      for (let r = 0; r < reps; r++) ch.synth(samples, WAV_SR, t0 + r * ch.gap);
+    }
+    // Soft-limit scaled by volume so volume works even on iOS where el.volume is read-only
+    const gain = vol * 1.7;
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.tanh(samples[i] * gain);
+    return makeWavBlobUrl(samples, WAV_SR);
+  }
+  function getChimeWav(chimeKey, volPercent, reps) {
+    const ck = CHIMES[chimeKey] ? chimeKey : 'classic';
+    const vp = Math.max(0, Math.min(100, Math.round(volPercent)));
+    const key = `${ck}|${vp}|${reps}`;
+    if (chimeWavCache.has(key)) return chimeWavCache.get(key);
+    const url = buildChimeWav(ck, vp, reps);
+    chimeWavCache.set(key, url);
+    if (chimeWavCache.size > 24) {
+      const oldestKey = chimeWavCache.keys().next().value;
+      const oldestUrl = chimeWavCache.get(oldestKey);
+      chimeWavCache.delete(oldestKey);
+      if (oldestUrl && oldestUrl !== alarmEl.src) {
+        try { URL.revokeObjectURL(oldestUrl); } catch {}
+      }
+    }
+    return url;
+  }
+
+  // Persistent unlocked <audio> element for iOS/iPadOS Safari keep-alive & alarm playback
+  const alarmEl = new Audio();
+  alarmEl.preload = 'auto';
+  alarmEl.playsInline = true;
+  alarmEl.setAttribute('playsinline', '');
+  let alarmUnlocked = false, alarmUnlocking = false, alarmMode = 'idle', alarmLoadedKey = null;
+
+  function updateTimerMediaSession() {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      if (typeof Ambient !== 'undefined' && Ambient && Ambient.anyPlaying && Ambient.anyPlaying()) return;
+      if (alarmMode === 'keepalive' || alarmMode === 'ringing') {
+        navigator.mediaSession.playbackState = 'playing';
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: `${labels[S.timer.mode] || 'تمرکز'} — پومودورو`,
+          artist: 'پومودورو',
+          album: 'تایمر فعال'
+        });
+      } else {
+        navigator.mediaSession.playbackState = 'paused';
+      }
+    } catch {}
+  }
+
+  function startKeepAlive() {
+    if (!isIOS || !S.timer.running || alarmMode !== 'idle' || !KEEPALIVE_WAV_URL) return;
+    setPlaybackSession();
+    alarmMode = 'keepalive';
+    try {
+      alarmEl.loop = true;
+      alarmEl.muted = false;
+      if (alarmLoadedKey !== 'keepalive') {
+        alarmEl.src = KEEPALIVE_WAV_URL;
+        alarmLoadedKey = 'keepalive';
+      }
+      const p = alarmEl.play();
+      if (p && p.then) {
+        p.then(() => {
+          alarmUnlocked = true;
+          updateTimerMediaSession();
+        }).catch(() => {
+          if (alarmMode === 'keepalive') alarmMode = 'idle';
+        });
+      }
+    } catch {
+      if (alarmMode === 'keepalive') alarmMode = 'idle';
+    }
+  }
+  function stopKeepAlive() {
+    if (alarmMode !== 'keepalive') return;
+    alarmMode = 'idle';
+    try {
+      alarmEl.pause();
+      alarmEl.loop = false;
+      alarmEl.currentTime = 0;
+    } catch {}
+    updateTimerMediaSession();
+  }
+
+  alarmEl.addEventListener('ended', () => {
+    if (alarmMode === 'ringing') {
+      alarmMode = 'idle';
+      if (isIOS && S.timer.running) startKeepAlive();
+      else updateTimerMediaSession();
+    }
+  });
+  alarmEl.addEventListener('error', () => {
+    if (alarmMode !== 'idle') alarmMode = 'idle';
+  });
+  alarmEl.addEventListener('pause', () => {
+    if (alarmMode === 'keepalive' && alarmEl.paused && !alarmEl.ended) {
+      alarmMode = 'idle';
+      updateTimerMediaSession();
+    }
+  });
+
+  function primeAlarmEl() {
+    if (!(S.settings.volume > 0)) return;
+    const ck = CHIMES[S.settings.chime] ? S.settings.chime : 'classic';
+    const vp = Math.max(0, Math.min(100, Math.round(S.settings.volume)));
+    const targetReps = isIOS ? 'ring' : 2;
+    const key = `${ck}|${vp}|${targetReps}`;
+    // Always pre-synthesize into chimeWavCache so it is ready instantaneously at completion
+    let url;
+    try { url = getChimeWav(ck, vp, targetReps); } catch { return; }
+    if (!alarmUnlocked || alarmMode !== 'idle' || alarmLoadedKey === key) return;
+    try {
+      alarmEl.loop = false;
+      alarmEl.src = url;
+      alarmLoadedKey = key;
+      alarmEl.load();
+    } catch {}
+  }
+
+  // unlock audio inside a real user gesture (required on iOS; re-arms if interrupted)
+  function unlockAudio() {
+    setPlaybackSession();
+    const ctx = audio();
+    try {
+      if (ctx && ctx.state === 'running') {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        g.gain.value = 0.0001; o.connect(g); g.connect(ctx.destination);
+        o.start(0); o.stop(ctx.currentTime + 0.03);
+      }
+    } catch {}
+    if (!alarmUnlocked && !alarmUnlocking && alarmMode === 'idle' && SILENT_WAV) {
+      alarmUnlocking = true;
+      try {
+        alarmEl.loop = false;
+        alarmEl.src = SILENT_WAV;
+        alarmLoadedKey = 'silent';
+        alarmEl.muted = true;
+        const p = alarmEl.play();
+        if (p && p.then) {
+          p.then(() => {
+            alarmUnlocking = false;
+            alarmUnlocked = true;
+            if (alarmMode !== 'idle') return;
+            try { alarmEl.pause(); alarmEl.currentTime = 0; } catch {}
+            alarmEl.muted = false;
+            if (isIOS && S.timer.running) startKeepAlive();
+            else primeAlarmEl();
+          }).catch(() => {
+            alarmUnlocking = false;
+            alarmEl.muted = false;
+          });
+        } else {
+          alarmUnlocking = false;
+          alarmEl.muted = false;
+        }
+      } catch {
+        alarmUnlocking = false;
+        alarmEl.muted = false;
+      }
+    }
+  }
+  let ambientResumedOnce = false;
+  function onUserGesture() {
+    if (!alarmUnlocked || !actx || actx.state !== 'running') unlockAudio();
+    if (isIOS && S.timer.running && alarmMode === 'idle') startKeepAlive();
+    if (!ambientResumedOnce) {
+      ambientResumedOnce = true;
+      try { Ambient.resumeSaved(); } catch {}
+    }
+  }
+  ['touchstart', 'touchend', 'click', 'keydown'].forEach((ev) =>
+    document.addEventListener(ev, onUserGesture, { passive: true }));
+
   function tone(ctx, out, type, freq, t, dur, peak, atk = 0.012) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.value = freq;
@@ -178,19 +493,79 @@ window.startPomodoro = (cloud) => {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.start(t); o.stop(t + dur + 0.02);
   }
-  function alarm(force) {
+  function playWebAudio(vol, reps, onFail) {
+    const ctx = audio();
+    if (!ctx) { if (onFail) onFail(); return false; }
+    const ch = CHIMES[S.settings.chime] || CHIMES.classic;
+    const schedule = () => {
+      try {
+        const master = ctx.createGain();
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 6; comp.release.value = 0.18;
+        master.gain.value = vol * 1.7;            // boosted, compressor keeps it clean but loud
+        master.connect(comp); comp.connect(ctx.destination);
+        const t0 = ctx.currentTime + 0.05;
+        for (let r = 0; r < reps; r++) ch.burst(ctx, master, t0 + r * ch.gap);
+      } catch { if (onFail) onFail(); }
+    };
+    if (ctx.state === 'running') {
+      schedule();
+      return true;
+    }
+    try {
+      const p = ctx.resume();
+      if (p && p.then) {
+        p.then(() => {
+          if (ctx.state === 'running') schedule();
+          else if (onFail) onFail();
+        }).catch(() => { if (onFail) onFail(); });
+      } else if (onFail) {
+        onFail();
+      }
+    } catch {
+      if (onFail) onFail();
+    }
+    return false;
+  }
+  function playHtmlAudio(vol, reps, allowFallback = true) {
+    try {
+      const ck = CHIMES[S.settings.chime] ? S.settings.chime : 'classic';
+      const vp = Math.max(0, Math.min(100, Math.round(S.settings.volume)));
+      const key = `${ck}|${vp}|${reps}`;
+      // Switch mode BEFORE changing src/loop so any pause event fired during swap is ignored
+      alarmMode = 'ringing';
+      alarmEl.loop = false;
+      alarmEl.muted = false;
+      if (alarmLoadedKey !== key) {
+        alarmEl.src = getChimeWav(ck, vp, reps);
+        alarmLoadedKey = key;
+      }
+      try { alarmEl.currentTime = 0; } catch {}
+      const p = alarmEl.play();
+      if (p && p.then) {
+        p.then(() => {
+          alarmUnlocked = true;
+          updateTimerMediaSession();
+        }).catch(() => {
+          alarmMode = 'idle';
+          if (allowFallback) playWebAudio(vol, typeof reps === 'number' ? reps : 2);
+        });
+      }
+    } catch {
+      alarmMode = 'idle';
+      if (allowFallback) playWebAudio(vol, typeof reps === 'number' ? reps : 2);
+    }
+  }
+  function alarm(force, fullRing = false) {
     const vol = S.settings.volume / 100;
     if (!vol) return;
-    const ctx = audio(); if (!ctx) return;
-    const ch = CHIMES[S.settings.chime] || CHIMES.classic;
-    const master = ctx.createGain();
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 6; comp.release.value = 0.18;
-    master.gain.value = vol * 1.7;            // boosted, compressor keeps it clean but loud
-    master.connect(comp); comp.connect(ctx.destination);
-    const t0 = ctx.currentTime + 0.05;
-    const reps = force ? 1 : 2;               // real alarm = 2 short bursts
-    for (let r = 0; r < reps; r++) ch.burst(ctx, master, t0 + r * ch.gap);
+    setPlaybackSession();
+    if (isIOS) {
+      playHtmlAudio(vol, force ? 1 : (fullRing ? 'ring' : 2), true);
+    } else {
+      const reps = force ? 1 : 2;
+      playWebAudio(vol, reps, () => playHtmlAudio(vol, reps, false));
+    }
   }
   function notify(title, body) {
     try {
@@ -203,20 +578,34 @@ window.startPomodoro = (cloud) => {
   function stopRing() {
     if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
     if (ringMax) { clearTimeout(ringMax); ringMax = null; }
+    if (alarmMode === 'ringing') {
+      alarmMode = 'idle';
+      try { alarmEl.pause(); alarmEl.currentTime = 0; } catch {}
+      if (isIOS && S.timer.running) startKeepAlive();
+      else updateTimerMediaSession();
+    }
   }
   function ring(finishedMode) {
     const title = finishedMode === 'work' ? 'پومودورو تمام شد ☕ وقت استراحت' : 'استراحت تمام شد 🎯 وقت تمرکز';
     const body = finishedMode === 'work' ? 'چند نفس عمیق بکش، بعد ادامه بده.' : 'برگشتی؛ حالا عمیق تمرکز کن.';
-    alarm();
-    notify(title, body);
-    try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch {}
     stopRing();
-    // two short, spaced-out repeats instead of ~20s of continuous noise
-    ringTimer = setInterval(() => {
-      alarm();
+    if (isIOS) {
+      // One continuous multi-round WAV on the already-active alarmEl so background playback has no silent gap
+      alarm(false, true);
+      notify(title, body);
       try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch {}
-    }, 4000);
-    ringMax = setTimeout(stopRing, 8000);
+      ringMax = setTimeout(stopRing, 9000);
+    } else {
+      alarm();
+      notify(title, body);
+      try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch {}
+      // two short, spaced-out repeats instead of ~20s of continuous noise
+      ringTimer = setInterval(() => {
+        alarm();
+        try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch {}
+      }, 4000);
+      ringMax = setTimeout(stopRing, 8000);
+    }
   }
 
   // ---------- Theme ----------
@@ -287,19 +676,24 @@ window.startPomodoro = (cloud) => {
     function setSleep(m) { sleepMin = Math.max(0, m | 0); localStorage.setItem('pomo-noise-sleep', String(sleepMin)); if (sleepMin > 0 && Object.keys(st).some(k => st[k].playing)) startSleep(); else clearSleep(); notify(); }
 
     // Media Session — lock-screen / notification play-pause
+    function anyPlaying() { return Object.keys(st).some(k => st[k].playing); }
     function updateMS() {
       if (!('mediaSession' in navigator)) return;
-      const anyOn = Object.keys(st).some(k => st[k].playing);
+      const anyOn = anyPlaying();
+      if (!anyOn && alarmMode !== 'idle') { updateTimerMediaSession(); return; }
       try {
         navigator.mediaSession.playbackState = anyOn ? 'playing' : 'paused';
-        if (anyOn && !navigator.mediaSession.metadata) navigator.mediaSession.metadata = new MediaMetadata({ title: 'صداهای محیط', artist: 'پومودورو', album: 'تمرکز عمیق' });
+        if (anyOn) navigator.mediaSession.metadata = new MediaMetadata({ title: 'صداهای محیط', artist: 'پومودورو', album: 'تمرکز عمیق' });
       } catch {}
     }
     if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
       try {
-        navigator.mediaSession.setActionHandler('play', () => playSaved());
-        navigator.mediaSession.setActionHandler('pause', () => stopAll());
-        navigator.mediaSession.setActionHandler('stop', () => stopAll());
+        navigator.mediaSession.setActionHandler('play', () => {
+          if (isIOS && S.timer.running && !anyPlaying()) startKeepAlive();
+          else playSaved();
+        });
+        navigator.mediaSession.setActionHandler('pause', () => { if (anyPlaying()) stopAll(); });
+        navigator.mediaSession.setActionHandler('stop', () => { if (anyPlaying()) stopAll(); });
       } catch {}
     }
 
@@ -368,7 +762,7 @@ window.startPomodoro = (cloud) => {
       if (!isBreak && running) resumeSaved();
     }
     let cb = null; function onNotify(fn) { cb = fn; } function notify() { cb && cb(); }
-    return { play, stop, toggle, setMix, setMaster, stopAll, setPhase, resumeSaved, playSaved, setSleep, getSleep: () => sleepMin, onNotify, isPlaying: k => !!(st[k] && st[k].playing), isLoading: k => !!(st[k] && st[k].loading), getMix: k => st[k].mix, master: getMasterVol };
+    return { play, stop, toggle, setMix, setMaster, stopAll, setPhase, resumeSaved, playSaved, setSleep, getSleep: () => sleepMin, onNotify, anyPlaying, isPlaying: k => !!(st[k] && st[k].playing), isLoading: k => !!(st[k] && st[k].loading), getMix: k => st[k].mix, master: getMasterVol };
   })();
 
   // ---------- Timer logic ----------
@@ -379,15 +773,17 @@ window.startPomodoro = (cloud) => {
     S.timer.span = dur(m);
     S.timer.remaining = dur(m);
   }
-  function start() {
-    stopRing();
-    audio(); // unlock audio on user gesture so the alarm can play later
+  function start(preserveRing = false) {
+    if (!preserveRing) stopRing();
     if (S.timer.remaining <= 0) S.timer.remaining = dur(S.timer.mode);
     // absolute instant on the shared server clock — every device derives the same countdown
     S.timer.endAt = now() + S.timer.remaining * 1000;
     S.timer.span = S.timer.remaining;
     S.timer.running = true;
     S.timer.sid = `${S.timer.mode}-${S.timer.endAt}-${Math.random().toString(36).slice(2, 7)}`;
+    if (isIOS && !preserveRing) startKeepAlive();
+    unlockAudio(); // unlock audio on user gesture so the alarm can play later
+    primeAlarmEl(); // pre-synthesize chime WAV so it is ready instantaneously at completion
     try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {}
     Ambient.setPhase(S.timer.mode, true);
     save(); render();
@@ -397,6 +793,7 @@ window.startPomodoro = (cloud) => {
     S.timer.remaining = remaining();
     S.timer.running = false;
     S.timer.endAt = null;
+    stopKeepAlive();
     save(); render();
   }
   function nextMode(m) {
@@ -426,7 +823,8 @@ window.startPomodoro = (cloud) => {
     if (!silent) { ring(m); }
     resetTimer(next);
     S.view = next;
-    if (!silent && S.settings.autoStart) start();
+    if (!silent && S.settings.autoStart) start(true);
+    else if (alarmMode === 'keepalive') stopKeepAlive();
     Ambient.setPhase(S.timer.mode, S.timer.running);
     save(); render();
   }
@@ -485,6 +883,7 @@ window.startPomodoro = (cloud) => {
     lastSyncAt = now();
     statsDirty = true;
     if (!S.tasks.find((t) => t.id === S.activeTask)) S.activeTask = null;
+    if (!S.timer.running) stopKeepAlive();
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { mem[KEY] = S; }
     if (!renaming && !dragging) render(); else renderTime();
   });
@@ -1314,8 +1713,8 @@ window.startPomodoro = (cloud) => {
     // starting a different mode replaces the previous session
     resetTimer(S.view); start();
   };
-  $('reset').onclick = () => { stopRing(); resetTimer(S.timer.mode); save(); render(); };
-  $('skip').onclick = () => { stopRing(); const n = nextMode(S.timer.mode); resetTimer(n); S.view = n; save(); render(); };
+  $('reset').onclick = () => { stopRing(); resetTimer(S.timer.mode); stopKeepAlive(); save(); render(); };
+  $('skip').onclick = () => { stopRing(); const n = nextMode(S.timer.mode); resetTimer(n); stopKeepAlive(); S.view = n; save(); render(); };
   $('resume').onclick = () => { S.view = S.timer.mode; save(); render(); };
   document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
     S.view = b.dataset.m;
@@ -1445,15 +1844,15 @@ window.startPomodoro = (cloud) => {
     if (b.dataset.sw === 'autoAmbient') { if (S.settings.autoAmbient) Ambient.setPhase(S.timer.mode, S.timer.running); else Ambient.setPhase('work', false); }
     save(); render();
   });
-  $('volume').oninput = () => { S.settings.volume = +$('volume').value; save(); renderSettings(); };
-  $('volume').onchange = () => alarm(true);
+  $('volume').oninput = () => { S.settings.volume = +$('volume').value; save(); renderSettings(); primeAlarmEl(); };
+  $('volume').onchange = () => { alarm(true); primeAlarmEl(); };
   $('testSound').onclick = () => {
     const b = $('testSound');
     b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping');
     alarm(true);
   };
   document.querySelectorAll('#chimeChips button').forEach(b => b.onclick = () => {
-    S.settings.chime = b.dataset.c; save(); renderSettings(); alarm(true);
+    S.settings.chime = b.dataset.c; save(); renderSettings(); alarm(true); primeAlarmEl();
   });
   document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1705,7 +2104,15 @@ window.startPomodoro = (cloud) => {
     if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) { e.preventDefault(); $('toggle').click(); }
   });
   window.addEventListener('beforeunload', save);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      if (S.timer.running && remaining() <= 0) complete();
+      else {
+        if (isIOS && S.timer.running && alarmMode === 'idle') startKeepAlive();
+        render();
+      }
+    }
+  });
 
   // manual "sync now"
   const flash = (b, cls = 'spin', ms = 750) => { b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), ms); };

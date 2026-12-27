@@ -1,6 +1,6 @@
 // Minimal service worker: enables installability + iOS web-app notifications,
 // keeps the app working offline. Network-first for our own files so updates show fast.
-const CACHE = 'pomo-shell-v13';
+const CACHE = 'pomo-shell-v14';
 const SHELL = ['./index.html', './styles.css', './app.js', './auth.js', './fx.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 // Ambient loops are cached individually (a failure on one must not abort the others)
 // so the whole sound set is available offline after the very first visit.
